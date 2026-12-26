@@ -268,13 +268,15 @@ int main()
 	info->m_control = 0;
 	info->m_sounds.push_back(AsciiString("bigbeep"));
 
-	AudioEventRTS ev(AsciiString("TestBigBeep"));
-	AudioHandle h = TheAudio->addAudioEvent(&ev);
-	CHECK(h >= AHSV_FirstHandle);
-	TheAudio->update();
-	TheAudio->stopAudio(static_cast<AudioAffect>(
-		AudioAffect_Sound | AudioAffect_Sound3D | AudioAffect_Speech | AudioAffect_Music));
-	TheAudio->update();
+	{
+		AudioEventRTS ev(AsciiString("TestBigBeep"));
+		AudioHandle h = TheAudio->addAudioEvent(&ev);
+		CHECK(h >= AHSV_FirstHandle);
+		TheAudio->update();
+		TheAudio->stopAudio(static_cast<AudioAffect>(
+			AudioAffect_Sound | AudioAffect_Sound3D | AudioAffect_Speech | AudioAffect_Music));
+		TheAudio->update();
+	}
 
 	// 5. Verify Linux device video (including INI::load of Video.ini from BIG), input, and CDManager.
 	TheVideoPlayer = CreateFFmpegVideoPlayer();

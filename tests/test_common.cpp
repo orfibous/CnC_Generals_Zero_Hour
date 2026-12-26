@@ -11,7 +11,14 @@
 #include "Common/QuotedPrintable.h"
 #include "Common/LocalFile.h"
 #include "WWLib/registry.h"
-#include <cassert>
+#include <cstdio>
+#include <cstdlib>
+#define TEST_ASSERT(expr) do { \
+    if (!(expr)) { \
+        std::fprintf(stderr, "TEST_ASSERT failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        std::abort(); \
+    } \
+} while (false)
 #include <thread>
 #include <filesystem>
 
@@ -44,27 +51,27 @@ extern void *allocateFromW3DMemPool(void*,int);
 extern void freeFromW3DMemPool(void*,void*);
 
 static void testMemory() {
-    assert(isMemoryManagerOfficiallyInited());
+    TEST_ASSERT(isMemoryManagerOfficiallyInited());
     for (int size: {1,7,16,17,31,64,257,4097}) {
         auto *pool=TheMemoryPoolFactory->createMemoryPool("alignment",size,8,8);
         std::vector<void*> blocks;
         for (int i=0;i<20;++i) {
             void *p=pool->allocateBlock("test");
-            assert(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
+            TEST_ASSERT(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
             memset(p,0xab,size); blocks.push_back(p);
         }
         for (void *p:blocks) pool->freeBlock(p);
         TheMemoryPoolFactory->destroyMemoryPool(pool);
         void *p=TheDynamicMemoryAllocator->allocateBytes(size,"test");
-        assert(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
+        TEST_ASSERT(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
         memset(p,0xcd,size); TheDynamicMemoryAllocator->freeBytes(p);
     }
     auto *probe=newInstance(PoolProbe);
-    assert(reinterpret_cast<uintptr_t>(probe)%alignof(std::max_align_t)==0);
+    TEST_ASSERT(reinterpret_cast<uintptr_t>(probe)%alignof(std::max_align_t)==0);
     probe->deleteInstance();
     void *pool=createW3DMemPool("w3d-test",23);
     void *p=allocateFromW3DMemPool(pool,23);
-    assert(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
+    TEST_ASSERT(reinterpret_cast<uintptr_t>(p)%alignof(std::max_align_t)==0);
     freeFromW3DMemPool(pool,p);
     // Runtime allocations remain independent of engine shutdown.
     auto *runtime=new std::max_align_t[3];
@@ -73,22 +80,22 @@ static void testMemory() {
 
 static void testStrings() {
     AsciiString a("hello"); AsciiString copy=a;
-    a.concat(" world"); assert(copy=="hello"); assert(a=="hello world");
-    a.format("%s %d","value",42); assert(a=="value 42");
-    assert(a.compareNoCase("VALUE 42")==0);
+    a.concat(" world"); TEST_ASSERT(copy=="hello"); TEST_ASSERT(a=="hello world");
+    a.format("%s %d","value",42); TEST_ASSERT(a=="value 42");
+    TEST_ASSERT(a.compareNoCase("VALUE 42")==0);
     AsciiString tokens("one,two"),token;
-    assert(tokens.nextToken(&token,",")); assert(token=="one");
-    assert(tokens.nextToken(&token,",")); assert(token=="two");
+    TEST_ASSERT(tokens.nextToken(&token,",")); TEST_ASSERT(token=="one");
+    TEST_ASSERT(tokens.nextToken(&token,",")); TEST_ASSERT(token=="two");
     UnicodeString u(L"Greek \u03b1"),ucopy=u;
-    u.concat(L" test"); assert(ucopy==UnicodeString(L"Greek \u03b1"));
-    assert(u.compareNoCase(L"GREEK \u03b1 TEST")==0);
-    u.format(L"%ls %d",L"wide",42); assert(u==UnicodeString(L"wide 42"));
+    u.concat(L" test"); TEST_ASSERT(ucopy==UnicodeString(L"Greek \u03b1"));
+    TEST_ASSERT(u.compareNoCase(L"GREEK \u03b1 TEST")==0);
+    u.format(L"%ls %d",L"wide",42); TEST_ASSERT(u==UnicodeString(L"wide 42"));
     u.format(L"%s / %S / %% / %04d",L"wide","ascii",7);
-    assert(u==UnicodeString(L"wide / ascii / % / 0007"));
-    u.translate(AsciiString("ascii")); assert(u==UnicodeString(L"ascii"));
+    TEST_ASSERT(u==UnicodeString(L"wide / ascii / % / 0007"));
+    u.translate(AsciiString("ascii")); TEST_ASSERT(u==UnicodeString(L"ascii"));
     UnicodeString utokens(L"alpha,beta"),utoken;
-    assert(utokens.nextToken(&utoken,UnicodeString(L","))); assert(utoken==UnicodeString(L"alpha"));
-    assert(utokens.nextToken(&utoken,UnicodeString(L","))); assert(utoken==UnicodeString(L"beta"));
+    TEST_ASSERT(utokens.nextToken(&utoken,UnicodeString(L","))); TEST_ASSERT(utoken==UnicodeString(L"alpha"));
+    TEST_ASSERT(utokens.nextToken(&utoken,UnicodeString(L","))); TEST_ASSERT(utoken==UnicodeString(L"beta"));
 }
 
 class CaptureSave : public XferSave {
@@ -103,65 +110,65 @@ public:
     std::vector<uint8_t> bytes;
     size_t cursor=0;
     void xferImplementation(void *data,Int size) override {
-        assert(cursor+size<=bytes.size()); memcpy(data,bytes.data()+cursor,size); cursor+=size;
+        TEST_ASSERT(cursor+size<=bytes.size()); memcpy(data,bytes.data()+cursor,size); cursor+=size;
     }
 };
 
 static void testCRC() {
     UnicodeString text(L"A\u03a9\U0001f600");
     const std::vector<uint8_t> expected={0x41,0,0xa9,3,0x3d,0xd8,0,0xde};
-    assert(UnicodeWire::encode(text.str())==expected);
-    assert(UnicodeWire::decode(expected.data(),expected.size())==text.str());
+    TEST_ASSERT(UnicodeWire::encode(text.str())==expected);
+    TEST_ASSERT(UnicodeWire::decode(expected.data(),expected.size())==text.str());
     CaptureSave save;
     save.xferUnicodeString(&text);
     std::vector<uint8_t> disk={4}; disk.insert(disk.end(),expected.begin(),expected.end());
-    assert(save.bytes==disk);
+    TEST_ASSERT(save.bytes==disk);
     CaptureLoad load; load.bytes=disk;
-    UnicodeString loaded; load.xferUnicodeString(&loaded); assert(loaded==text);
-    assert(QuotedPrintableToUnicodeString(UnicodeStringToQuotedPrintable(text))==text);
+    UnicodeString loaded; load.xferUnicodeString(&loaded); TEST_ASSERT(loaded==text);
+    TEST_ASSERT(QuotedPrintableToUnicodeString(UnicodeStringToQuotedPrintable(text))==text);
     XferCRC actual,reference,repeat;
     actual.open("unicode"); reference.open("fixture"); repeat.open("repeat");
     actual.xferUnicodeString(&text);
     auto bytes=expected;
     reference.xferUser(bytes.data(),bytes.size());
     repeat.xferUnicodeString(&text);
-    assert(actual.getCRC()==reference.getCRC()); assert(actual.getCRC()==repeat.getCRC());
+    TEST_ASSERT(actual.getCRC()==reference.getCRC()); TEST_ASSERT(actual.getCRC()==repeat.getCRC());
     actual.close(); reference.close(); repeat.close();
-    CRC crc; crc.computeCRC("123456789",9); assert(crc.get()==25541);
-    CRC split; split.computeCRC("1234",4); split.computeCRC("56789",5); assert(split.get()==crc.get());
+    CRC crc; crc.computeCRC("123456789",9); TEST_ASSERT(crc.get()==25541);
+    CRC split; split.computeCRC("1234",4); split.computeCRC("56789",5); TEST_ASSERT(split.get()==crc.get());
 }
 
 static void testSystem() {
-    assert(CopyProtect::validate()); assert(CopyProtect::isLauncherRunning());
+    TEST_ASSERT(CopyProtect::validate()); TEST_ASSERT(CopyProtect::isLauncherRunning());
     CriticalSection cs;
     { ScopedCriticalSection first(&cs); ScopedCriticalSection recursive(&cs); }
     int count=0;
     auto increment=[&] { for(int i=0;i<1000;++i) { ScopedCriticalSection lock(&cs); ++count; } };
-    std::thread a(increment),b(increment); a.join(); b.join(); assert(count==2000);
+    std::thread a(increment),b(increment); a.join(); b.join(); TEST_ASSERT(count==2000);
     char path[]="/tmp/zh-common-registry-XXXXXX";
-    int fd=mkstemp(path); assert(fd>=0); close(fd); unlink(path);
+    int fd=mkstemp(path); TEST_ASSERT(fd>=0); close(fd); unlink(path);
     const char *old=getenv("CNC_REGISTRY_PATH"); std::string saved=old?old:"";
     setenv("CNC_REGISTRY_PATH",path,1);
     {
         RegistryClass registry("SOFTWARE\\Electronic Arts\\EA Games\\Command and Conquer Generals Zero Hour");
-        assert(registry.Is_Valid());
+        TEST_ASSERT(registry.Is_Valid());
         registry.Set_String("Language","test-language");
         registry.Set_Int("Version",1234);
         AsciiString value;
-        assert(GetStringFromRegistry("","Language",value)); assert(value=="test-language");
-        UnsignedInt version=0; assert(GetUnsignedIntFromRegistry("","Version",version)); assert(version==1234);
-        assert(!GetStringFromRegistry("","missing",value));
+        TEST_ASSERT(GetStringFromRegistry("","Language",value)); TEST_ASSERT(value=="test-language");
+        UnsignedInt version=0; TEST_ASSERT(GetUnsignedIntFromRegistry("","Version",version)); TEST_ASSERT(version==1234);
+        TEST_ASSERT(!GetStringFromRegistry("","missing",value));
     }
     unlink(path);
-    char dir[]="/tmp/zh-common-files-XXXXXX"; assert(mkdtemp(dir));
+    char dir[]="/tmp/zh-common-files-XXXXXX"; TEST_ASSERT(mkdtemp(dir));
     const std::string native=std::string(dir)+"/MixedCase.txt";
     auto *file=newInstance(TestLocalFile);
-    assert(file->open(native.c_str(),File::WRITE|File::BINARY));
-    assert(file->write("test",4)==4); file->close();
+    TEST_ASSERT(file->open(native.c_str(),File::WRITE|File::BINARY));
+    TEST_ASSERT(file->write("test",4)==4); file->close();
     std::string legacy=std::string(dir)+"/mixedcase.TXT";
     std::replace(legacy.begin(),legacy.end(),'/','\\');
-    assert(file->open(legacy.c_str(),File::READ|File::BINARY));
-    char content[4]; assert(file->read(content,4)==4); assert(memcmp(content,"test",4)==0);
+    TEST_ASSERT(file->open(legacy.c_str(),File::READ|File::BINARY));
+    char content[4]; TEST_ASSERT(file->read(content,4)==4); TEST_ASSERT(memcmp(content,"test",4)==0);
     file->close(); file->deleteInstance(); unlink(native.c_str()); rmdir(dir);
     if(old) setenv("CNC_REGISTRY_PATH",saved.c_str(),1); else unsetenv("CNC_REGISTRY_PATH");
 }
@@ -170,7 +177,7 @@ int main() {
     initMemoryManager();
     testMemory(); testStrings(); testCRC(); testSystem();
     auto *runtime=new std::max_align_t[3];
-    shutdownMemoryManager(); assert(!isMemoryManagerOfficiallyInited());
+    shutdownMemoryManager(); TEST_ASSERT(!isMemoryManagerOfficiallyInited());
     delete[] runtime;
 }
 

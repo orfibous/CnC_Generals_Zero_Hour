@@ -9,7 +9,13 @@
 #include "GameClient/IMEManager.h"
 #include "GameClient/KeyDefs.h"
 
-#include <cassert>
+#include <cstdlib>
+#define TEST_ASSERT(expr) do { \
+    if (!(expr)) { \
+        std::fprintf(stderr, "TEST_ASSERT failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        std::abort(); \
+    } \
+} while (false)
 #include <cmath>
 #include <cstdio>
 #include <cstring>
@@ -79,12 +85,12 @@ struct CsfEntry {
 };
 
 void writeInt32(FILE *fp, Int v) {
-    assert(fwrite(&v, sizeof(Int), 1, fp) == 1);
+    TEST_ASSERT(fwrite(&v, sizeof(Int), 1, fp) == 1);
 }
 
 void writeSyntheticCsf(const char *path, const std::vector<CsfEntry> &entries) {
     FILE *fp = fopen(path, "wb");
-    assert(fp != NULL);
+    TEST_ASSERT(fp != NULL);
 
     // Header: id, version, num_labels, num_strings, skip, langid
     writeInt32(fp, kCsfId);
@@ -99,14 +105,14 @@ void writeSyntheticCsf(const char *path, const std::vector<CsfEntry> &entries) {
         writeInt32(fp, 1); // 1 string per label
         Int labelLen = static_cast<Int>(strlen(entry.label));
         writeInt32(fp, labelLen);
-        assert(fwrite(entry.label, 1, static_cast<size_t>(labelLen), fp) == static_cast<size_t>(labelLen));
+        TEST_ASSERT(fwrite(entry.label, 1, static_cast<size_t>(labelLen), fp) == static_cast<size_t>(labelLen));
 
         const bool hasWave = (entry.wave != NULL && entry.wave[0] != '\0');
         writeInt32(fp, hasWave ? kCsfStringWithWave : kCsfString);
 
         // Encode native wchar_t to UTF-16LE bytes, then bitwise-invert each 16-bit unit per CSF format
         std::vector<uint8_t> utf16le = UnicodeWire::encode(entry.text);
-        assert((utf16le.size() % 2) == 0);
+        TEST_ASSERT((utf16le.size() % 2) == 0);
         const Int numUnits = static_cast<Int>(utf16le.size() / 2);
         writeInt32(fp, numUnits);
 
@@ -118,14 +124,14 @@ void writeSyntheticCsf(const char *path, const std::vector<CsfEntry> &entries) {
             invertedUnits[static_cast<size_t>(i)] = static_cast<UnsignedShort>(~unit);
         }
         if (numUnits > 0) {
-            assert(fwrite(invertedUnits.data(), sizeof(UnsignedShort),
+            TEST_ASSERT(fwrite(invertedUnits.data(), sizeof(UnsignedShort),
                           static_cast<size_t>(numUnits), fp) == static_cast<size_t>(numUnits));
         }
 
         if (hasWave) {
             Int waveLen = static_cast<Int>(strlen(entry.wave));
             writeInt32(fp, waveLen);
-            assert(fwrite(entry.wave, 1, static_cast<size_t>(waveLen), fp) == static_cast<size_t>(waveLen));
+            TEST_ASSERT(fwrite(entry.wave, 1, static_cast<size_t>(waveLen), fp) == static_cast<size_t>(waveLen));
         }
     }
 
@@ -135,12 +141,12 @@ void writeSyntheticCsf(const char *path, const std::vector<CsfEntry> &entries) {
 void testGameTextCsfAndStr() {
     char csfPath[] = "/tmp/zh-test-gameclient-XXXXXX";
     int fd = mkstemp(csfPath);
-    assert(fd >= 0);
+    TEST_ASSERT(fd >= 0);
     close(fd);
 
     char mapStrPath[] = "/tmp/zh-test-mapstr-XXXXXX";
     int fd2 = mkstemp(mapStrPath);
-    assert(fd2 >= 0);
+    TEST_ASSERT(fd2 >= 0);
     close(fd2);
 
     const std::vector<CsfEntry> entries = {
@@ -155,13 +161,13 @@ void testGameTextCsfAndStr() {
     // Also write a synthetic CRLF .str file for initMapStringFile verification
     {
         FILE *sfp = fopen(mapStrPath, "wb");
-        assert(sfp != NULL);
+        TEST_ASSERT(sfp != NULL);
         const char *strContent =
             "// Comment line\r\n"
             "MAP:Briefing\r\n"
             "\"Hold the ridge\\nReinforcements incoming.\"\r\n"
             "END\r\n";
-        assert(fwrite(strContent, 1, strlen(strContent), sfp) == strlen(strContent));
+        TEST_ASSERT(fwrite(strContent, 1, strlen(strContent), sfp) == strlen(strContent));
         fclose(sfp);
     }
 
@@ -172,37 +178,37 @@ void testGameTextCsfAndStr() {
 
     g_csfFile = csfPath;
     TheGameText = CreateGameTextInterface();
-    assert(TheGameText != NULL);
+    TEST_ASSERT(TheGameText != NULL);
     TheGameText->init();
 
     // Verify exact byte-for-byte Unicode decoding of every CSF entry
     for (const CsfEntry &entry : entries) {
         Bool exists = FALSE;
         UnicodeString actual = TheGameText->fetch(entry.label, &exists);
-        assert(exists == TRUE);
-        assert(actual == UnicodeString(entry.text));
+        TEST_ASSERT(exists == TRUE);
+        TEST_ASSERT(actual == UnicodeString(entry.text));
     }
 
     // Verify case-insensitive label lookup
     {
         Bool exists = FALSE;
         UnicodeString actual = TheGameText->fetch("gui:frenchaccent", &exists);
-        assert(exists == TRUE);
-        assert(actual == UnicodeString(entries[1].text));
+        TEST_ASSERT(exists == TRUE);
+        TEST_ASSERT(actual == UnicodeString(entries[1].text));
     }
 
     // Verify missing string formatting on Linux (%S narrow arg)
     {
         Bool exists = TRUE;
         UnicodeString missing = TheGameText->fetch("GUI:DoesNotExist", &exists);
-        assert(exists == FALSE);
-        assert(missing == UnicodeString(L"MISSING: 'GUI:DoesNotExist'"));
+        TEST_ASSERT(exists == FALSE);
+        TEST_ASSERT(missing == UnicodeString(L"MISSING: 'GUI:DoesNotExist'"));
     }
 
     // Verify prefix search
     {
         AsciiStringVec matches = TheGameText->getStringsWithLabelPrefix(AsciiString("GUI:"));
-        assert(matches.size() == entries.size());
+        TEST_ASSERT(matches.size() == entries.size());
     }
 
     // Verify CRLF .str map string file loading
@@ -210,8 +216,8 @@ void testGameTextCsfAndStr() {
         TheGameText->initMapStringFile(AsciiString(mapStrPath));
         Bool exists = FALSE;
         UnicodeString mapLine = TheGameText->fetch("MAP:Briefing", &exists);
-        assert(exists == TRUE);
-        assert(mapLine == UnicodeString(L"Hold the ridge\nReinforcements incoming."));
+        TEST_ASSERT(exists == TRUE);
+        TEST_ASSERT(mapLine == UnicodeString(L"Hold the ridge\nReinforcements incoming."));
         TheGameText->reset();
     }
 
@@ -227,30 +233,30 @@ void testGameTextCsfAndStr() {
 
 void testIMEManager() {
     TheIMEManager = CreateIMEManagerInterface();
-    assert(TheIMEManager != NULL);
+    TEST_ASSERT(TheIMEManager != NULL);
 
     TheIMEManager->init();
-    assert(TheIMEManager->isEnabled() == TRUE);
-    assert(TheIMEManager->isComposing() == FALSE);
-    assert(TheIMEManager->getWindow() == NULL);
-    assert(TheIMEManager->getCandidateCount() == 0);
-    assert(TheIMEManager->getCompositionCursorPosition() == 0);
-    assert(TheIMEManager->getIndexBase() == 1);
-    assert(TheIMEManager->getSelectedCandidateIndex() == 0);
-    assert(TheIMEManager->getCandidatePageSize() == 0);
-    assert(TheIMEManager->getCandidatePageStart() == 0);
-    assert(TheIMEManager->getCandidate(0) == &UnicodeString::TheEmptyString);
-    assert(TheIMEManager->serviceIMEMessage(NULL, 0, 0, 0) == FALSE);
-    assert(TheIMEManager->result() == 0);
+    TEST_ASSERT(TheIMEManager->isEnabled() == TRUE);
+    TEST_ASSERT(TheIMEManager->isComposing() == FALSE);
+    TEST_ASSERT(TheIMEManager->getWindow() == NULL);
+    TEST_ASSERT(TheIMEManager->getCandidateCount() == 0);
+    TEST_ASSERT(TheIMEManager->getCompositionCursorPosition() == 0);
+    TEST_ASSERT(TheIMEManager->getIndexBase() == 1);
+    TEST_ASSERT(TheIMEManager->getSelectedCandidateIndex() == 0);
+    TEST_ASSERT(TheIMEManager->getCandidatePageSize() == 0);
+    TEST_ASSERT(TheIMEManager->getCandidatePageStart() == 0);
+    TEST_ASSERT(TheIMEManager->getCandidate(0) == &UnicodeString::TheEmptyString);
+    TEST_ASSERT(TheIMEManager->serviceIMEMessage(NULL, 0, 0, 0) == FALSE);
+    TEST_ASSERT(TheIMEManager->result() == 0);
 
     UnicodeString comp(L"stale");
     TheIMEManager->getCompositionString(comp);
-    assert(comp.isEmpty());
+    TEST_ASSERT(comp.isEmpty());
 
     TheIMEManager->disable();
-    assert(TheIMEManager->isEnabled() == FALSE);
+    TEST_ASSERT(TheIMEManager->isEnabled() == FALSE);
     TheIMEManager->enable();
-    assert(TheIMEManager->isEnabled() == TRUE);
+    TEST_ASSERT(TheIMEManager->isEnabled() == TRUE);
 
     TheIMEManager->reset();
     TheIMEManager->update();
@@ -274,22 +280,22 @@ void testKeyDefsAndColors() {
     const Color c = GameMakeColor(0x12, 0x34, 0x56, 0x78);
     UnsignedByte r = 0, g = 0, b = 0, a = 0;
     GameGetColorComponents(c, &r, &g, &b, &a);
-    assert(r == 0x12);
-    assert(g == 0x34);
-    assert(b == 0x56);
-    assert(a == 0x78);
+    TEST_ASSERT(r == 0x12);
+    TEST_ASSERT(g == 0x34);
+    TEST_ASSERT(b == 0x56);
+    TEST_ASSERT(a == 0x78);
 
     Real rf = 0.0f, gf = 0.0f, bf = 0.0f, af = 0.0f;
     GameGetColorComponentsReal(c, &rf, &gf, &bf, &af);
-    assert(std::fabs(rf - (0x12 / 255.0f)) < 1e-4f);
-    assert(std::fabs(gf - (0x34 / 255.0f)) < 1e-4f);
-    assert(std::fabs(bf - (0x56 / 255.0f)) < 1e-4f);
-    assert(std::fabs(af - (0x78 / 255.0f)) < 1e-4f);
+    TEST_ASSERT(std::fabs(rf - (0x12 / 255.0f)) < 1e-4f);
+    TEST_ASSERT(std::fabs(gf - (0x34 / 255.0f)) < 1e-4f);
+    TEST_ASSERT(std::fabs(bf - (0x56 / 255.0f)) < 1e-4f);
+    TEST_ASSERT(std::fabs(af - (0x78 / 255.0f)) < 1e-4f);
 
     const Color darkened = GameDarkenColor(GameMakeColor(200, 100, 50, 255), 50);
     GameGetColorComponents(darkened, &r, &g, &b, &a);
-    assert(r < 200 && g < 100 && b < 50);
-    assert(a == 255);
+    TEST_ASSERT(r < 200 && g < 100 && b < 50);
+    TEST_ASSERT(a == 255);
 }
 
 } // namespace

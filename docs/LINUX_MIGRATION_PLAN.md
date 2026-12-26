@@ -207,24 +207,19 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 6 — Runtime Bring-Up, Gameplay Verification & Base `Generals/` Parity
+### Phase 6 — Runtime Bring-Up, Sanitizer Hardening & Base `Generals/` Parity *(In Progress — Zero Hour Release & ASan/UBSan Verified)*
 **Goal:** Achieve stable, playable Linux native builds for **both** Zero Hour and base Generals.
 
-1. **Zero Hour (`GeneralsMD`) Bring-Up with Real Game Assets:**
+1. **Zero Hour (`GeneralsMD`) Sanitizer & Release Hardening:**
+   - [x] Added `linux-asan-debug`, `linux-clang-asan-debug`, and `testPresets` to `CMakePresets.json`.
+   - [x] Verified **18/18 CTests** passing on `linux-release` (GCC `-O2 -DNDEBUG`), `linux-clang-release` (Clang `-O2 -DNDEBUG`), and `linux-asan-debug` (GCC ASan + UBSan `halt_on_error=1`), fixing 8 latent engine bugs (`formconv.cpp` OOB, `dx8renderer.cpp` static teardown order, `ArchiveFile` uninitialized `m_file`, `AsciiString`/`UnicodeString` overlapping `strcpy`, `GameMemory` misaligned wall checks, `GlobalData` null `TheFileSystem`, `LISTNODE.H` sentinel downcast, `shdhwshader.cpp` buffer leaks).
+2. **Zero Hour (`GeneralsMD`) Bring-Up with Real Game Assets *(Requires user-owned assets + `libsdl2-dev`/`libsdl3-dev`)*:**
    - Place user-owned Steam/EA Zero Hour `.big` and `Data/` files in `GeneralsMD/Run/`.
-   - Boot with `-win -quickstart -noshellmap` first, then full shell map and fullscreen.
-   - Verify:
-     - `.big` mounting, INI parsing, `.csf` localization (no garbled Unicode text).
-     - Main menu, options persistence (XDG config), keyboard/mouse scrolling, box selection, hotkeys.
-     - Skirmish match (USA, China, GLA + Generals Challenge), AI, pathfinding, superweapons, fog of war, minimap/radar.
-     - Audio (music, SFX, 3D positional sound, unit voice responses) and Bink videos (intro, briefings, portraits).
-     - Save/load game and replay playback.
-     - LAN lobby & multiplayer match between two Linux instances (and verify CRC sync).
-   - Run under **AddressSanitizer (`ASan`)** & **UndefinedBehaviorSanitizer (`UBSan`)** presets to catch 64-bit alignment, uninitialized memory, and UB bugs inherited from VC6.
-2. **Base Generals (`Generals/`) Parity:**
-   - Enable `CNC_BUILD_GENERALS=ON` across all phases/targets (`gen_ww*`, `gen_gameengine`, `gen_gameenginedevice`, `gen_rts`).
-   - Reconcile the ~935 differing files between `Generals/` and `GeneralsMD/` where platform fixes are needed.
-   - Verify base Generals boots and runs skirmish/campaign with Steam/EA Generals assets in `Generals/Run/`.
+   - Install `libsdl2-dev` (or `libsdl3-dev`), reconfigure/rebuild, and boot `./build/linux-debug/zh_rts -win -quickstart -noshellmap`.
+   - Verify `.big` mounting, INI parsing, `.csf` localization, menus, skirmish/campaign, audio, Bink video, save/load, replays, and LAN multiplayer.
+3. **Base Generals (`Generals/`) Parity:**
+   - [x] Phase 1 (`gen_compression`, `gen_test_basetype`, `gen_test_compression`) verified green with `CNC_BUILD_GENERALS=ON` (20/20 CTests on GCC & Clang).
+   - [ ] Mirror Phases 2–5 & 7 across `Generals/` (`gen_ww*`, `gen_gameengine`, `gen_gameenginedevice`, `gen_rts`) and verify with Steam/EA Generals assets in `Generals/Run/`.
 
 ---
 

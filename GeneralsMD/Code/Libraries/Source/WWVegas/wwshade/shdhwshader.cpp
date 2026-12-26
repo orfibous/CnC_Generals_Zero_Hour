@@ -284,6 +284,9 @@ DWORD ShdHWVertexShader::Create
 		}
 	}
 
+	if (shader_code) shader_code->Release();
+	if (errors) errors->Release();
+
 	return Shader;
 }
 
@@ -332,6 +335,7 @@ DWORD ShdHWPixelShader::Create(char* file_name)
 		(DWORD*)&Shader
 	);
 	WWASSERT_PRINT(result==D3D_OK,"Failed to create pixel shader");
+	if (shader_code) shader_code->Release();
 
 	return Shader;
 }
@@ -345,7 +349,7 @@ DWORD ShdHWPixelShader::Create(DWORD* shader_code_str)
 {
 	HRESULT result;
 	LPD3DXBUFFER shader_code=NULL;
-	LPD3DXBUFFER errors;
+	LPD3DXBUFFER errors=NULL;
 
 	result=D3DXAssembleShader
 	(
@@ -358,7 +362,7 @@ DWORD ShdHWPixelShader::Create(DWORD* shader_code_str)
 	);
 	if (result!=D3D_OK)
 	{
-		OutputDebugString((char*)errors->GetBufferPointer());
+		if (errors) OutputDebugString((char*)errors->GetBufferPointer());
 		WWASSERT_PRINT(result==D3D_OK,"Failed to assemble shader");
 	}
 
@@ -368,6 +372,8 @@ DWORD ShdHWPixelShader::Create(DWORD* shader_code_str)
 		(DWORD*)&Shader
 	);
 	WWASSERT_PRINT(result==D3D_OK,"Failed to create pixel shader");
+	if (shader_code) shader_code->Release();
+	if (errors) errors->Release();
 
 	return Shader;
 }

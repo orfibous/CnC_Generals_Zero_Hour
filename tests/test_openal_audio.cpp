@@ -24,7 +24,12 @@
 #include "GameLogic/TerrainLogic.h"
 
 #include <algorithm>
-#include <cassert>
+#define TEST_ASSERT(expr) do { \
+    if (!(expr)) { \
+        std::fprintf(stderr, "TEST_ASSERT failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        std::abort(); \
+    } \
+} while (false)
 #include <cmath>
 #include <cstdint>
 #include <cstdio>
@@ -60,76 +65,16 @@ void userMemoryAdjustPoolSize(const char *, Int &initial, Int &overflow)
 	}
 }
 
-// Minimal stubs for GameClient / GameLogic / Device symbols referenced by GameEngine Common audio code.
-class GameLogic;
-class GameClient;
-class ControlBar;
-class Team;
-class Player
-{
-public:
-	Bool isPlayerActive() const;
-	Relationship getRelationship(const Team *) const;
-};
-class PlayerList
-{
-public:
-	Player *getNthPlayer(Int);
-};
-class Object
-{
-public:
-	Player *getControllingPlayer() const;
-};
-class PartitionManager
-{
-public:
-	CellShroudStatus getShroudStatusForPlayer(Int, const Coord3D *) const;
-};
-
-View *TheTacticalView = nullptr;
-TerrainLogic *TheTerrainLogic = nullptr;
-GameLogic *TheGameLogic = nullptr;
-GameClient *TheGameClient = nullptr;
-ControlBar *TheControlBar = nullptr;
-PartitionManager *ThePartitionManager = nullptr;
-VideoPlayerInterface *TheVideoPlayer = nullptr;
-MapCache *TheMapCache = nullptr;
-GlobalData *TheWritableGlobalData = nullptr;
-SubsystemInterfaceList *TheSubsystemList = nullptr;
-PlayerList *ThePlayerList = nullptr;
-UpgradeCenter *TheUpgradeCenter = nullptr;
-
-AsciiString MapCache::getMapDir() const { return AsciiString::TheEmptyString; }
-AsciiString MapCache::getUserMapDir() const { return AsciiString::TheEmptyString; }
+// Minimal stubs for entry-point / device symbols outside GameEngine.
+const Char *g_strFile = "/tmp/cnc-zh-openal-nonexistent.str";
+const Char *g_csfFile = "/tmp/cnc-zh-openal-nonexistent.csf";
 OSDisplayButtonType OSDisplayWarningBox(AsciiString, AsciiString, UnsignedInt, UnsignedInt) { return OSDBT_CANCEL; }
-CellShroudStatus PartitionManager::getShroudStatusForPlayer(Int, const Coord3D *) const { return CELLSHROUD_CLEAR; }
-Player *Object::getControllingPlayer() const { return nullptr; }
-const UpgradeTemplate *UpgradeCenter::findUpgrade(const AsciiString &) const { return nullptr; }
-Player *PlayerList::getNthPlayer(Int) { return nullptr; }
-Bool Player::isPlayerActive() const { return FALSE; }
-Relationship Player::getRelationship(const Team *) const { return NEUTRAL; }
-
-// Minimal INI stubs so standalone audio test links against zh_gameengine_common without pulling in INI::theTypeTable.
-INI::INI() {}
-INI::~INI() {}
-void INI::load(AsciiString, INILoadType, Xfer *) {}
-void INI::loadDirectory(AsciiString, Bool, INILoadType, Xfer *) {}
-void INI::initFromINI(void *, const FieldParse *) {}
-void INI::parseInt(INI *, void *, void *, const void *) {}
-void INI::parseUnsignedInt(INI *, void *, void *, const void *) {}
-void INI::parseReal(INI *, void *, void *, const void *) {}
-void INI::parseBool(INI *, void *, void *, const void *) {}
-void INI::parseAsciiString(INI *, void *, void *, const void *) {}
-void INI::parsePercentToReal(INI *, void *, void *, const void *) {}
-void INI::parseBitString32(INI *, void *, void *, const void *) {}
-void INI::parseIndexList(INI *, void *, void *, const void *) {}
-void INI::parseDurationUnsignedInt(INI *, void *, void *, const void *) {}
-void INI::parseSoundsList(INI *, void *, void *, const void *) {}
-void INI::parseAudioEventRTS(INI *, void *, void *, const void *) {}
-const char *INI::getNextToken(const char *) { return ""; }
-Int INI::scanInt(const char *) { return 0; }
-Real INI::scanReal(const char *) { return 0.0f; }
+class ProjectedShadowManager;
+ProjectedShadowManager *TheProjectedShadowManager = NULL;
+extern const StaticNameKey TheKey_InitialCameraPosition;
+const StaticNameKey TheKey_InitialCameraPosition("InitialCameraPosition");
+void addIcon(const Coord3D *, Real, Int, RGBColor) {}
+bool DX8Wrapper_PreserveFPU = false;
 
 namespace
 {
@@ -201,7 +146,7 @@ struct TempDirGuard
 	{
 		char tmpl[] = "/tmp/zh-openal-audio-XXXXXX";
 		char *created = mkdtemp(tmpl);
-		assert(created != nullptr);
+		TEST_ASSERT(created != nullptr);
 		dir = created;
 	}
 
@@ -299,9 +244,9 @@ void writeFileBytes(const std::filesystem::path &path, const std::vector<Unsigne
 {
 	std::filesystem::create_directories(path.parent_path());
 	std::ofstream ofs(path, std::ios::binary);
-	assert(ofs.is_open());
+	TEST_ASSERT(ofs.is_open());
 	ofs.write(reinterpret_cast<const char *>(bytes.data()), static_cast<std::streamsize>(bytes.size()));
-	assert(ofs.good());
+	TEST_ASSERT(ofs.good());
 }
 
 AudioEventInfo *registerSoundEffect(
@@ -313,7 +258,7 @@ AudioEventInfo *registerSoundEffect(
 	Real maxDist = 500.0f)
 {
 	AudioEventInfo *info = mgr->newAudioEventInfo(AsciiString(eventName));
-	assert(info != nullptr);
+	TEST_ASSERT(info != nullptr);
 	info->m_audioName = AsciiString(eventName);
 	info->m_soundType = AT_SoundEffect;
 	info->m_volume = 0.8f;
@@ -342,7 +287,7 @@ AudioEventInfo *registerStreamEvent(
 	AudioType soundType)
 {
 	AudioEventInfo *info = mgr->newAudioEventInfo(AsciiString(eventName));
-	assert(info != nullptr);
+	TEST_ASSERT(info != nullptr);
 	info->m_audioName = AsciiString(eventName);
 	info->m_filename = AsciiString(filename);
 	info->m_soundType = soundType;
@@ -368,61 +313,61 @@ void testDecoder(const TempDirGuard &tmp, const GeneratedWav &monoWav, const Gen
 {
 	// 1) Decode mono 22050Hz 440Hz WAV from memory
 	DecodedAudioData decodedMono;
-	assert(OpenALAudioDecoder::decodeFromMemory(monoWav.wavBytes.data(), monoWav.wavBytes.size(), decodedMono, FALSE));
-	assert(decodedMono.isValid());
-	assert(decodedMono.sampleRate == 22050);
-	assert(decodedMono.channels == 1);
-	assert(decodedMono.samples.size() == monoWav.pcmSamples.size());
-	assert(std::memcmp(decodedMono.samples.data(), monoWav.pcmSamples.data(), monoWav.pcmSamples.size() * sizeof(int16_t)) == 0);
-	assert(std::fabs(decodedMono.durationMS - monoWav.durationMS) < 1.0f);
+	TEST_ASSERT(OpenALAudioDecoder::decodeFromMemory(monoWav.wavBytes.data(), monoWav.wavBytes.size(), decodedMono, FALSE));
+	TEST_ASSERT(decodedMono.isValid());
+	TEST_ASSERT(decodedMono.sampleRate == 22050);
+	TEST_ASSERT(decodedMono.channels == 1);
+	TEST_ASSERT(decodedMono.samples.size() == monoWav.pcmSamples.size());
+	TEST_ASSERT(std::memcmp(decodedMono.samples.data(), monoWav.pcmSamples.data(), monoWav.pcmSamples.size() * sizeof(int16_t)) == 0);
+	TEST_ASSERT(std::fabs(decodedMono.durationMS - monoWav.durationMS) < 1.0f);
 
 	// 2) Decode stereo 44100Hz WAV from memory (preserving stereo)
 	DecodedAudioData decodedStereo;
-	assert(OpenALAudioDecoder::decodeFromMemory(stereoWav.wavBytes.data(), stereoWav.wavBytes.size(), decodedStereo, FALSE));
-	assert(decodedStereo.isValid());
-	assert(decodedStereo.sampleRate == 44100);
-	assert(decodedStereo.channels == 2);
-	assert(decodedStereo.samples.size() == stereoWav.pcmSamples.size());
-	assert(std::memcmp(decodedStereo.samples.data(), stereoWav.pcmSamples.data(), stereoWav.pcmSamples.size() * sizeof(int16_t)) == 0);
-	assert(std::fabs(decodedStereo.durationMS - stereoWav.durationMS) < 1.0f);
+	TEST_ASSERT(OpenALAudioDecoder::decodeFromMemory(stereoWav.wavBytes.data(), stereoWav.wavBytes.size(), decodedStereo, FALSE));
+	TEST_ASSERT(decodedStereo.isValid());
+	TEST_ASSERT(decodedStereo.sampleRate == 44100);
+	TEST_ASSERT(decodedStereo.channels == 2);
+	TEST_ASSERT(decodedStereo.samples.size() == stereoWav.pcmSamples.size());
+	TEST_ASSERT(std::memcmp(decodedStereo.samples.data(), stereoWav.pcmSamples.data(), stereoWav.pcmSamples.size() * sizeof(int16_t)) == 0);
+	TEST_ASSERT(std::fabs(decodedStereo.durationMS - stereoWav.durationMS) < 1.0f);
 
 	// 3) Decode stereo 44100Hz WAV with forceMono=TRUE (for OpenAL 3D spatialization)
 	DecodedAudioData decodedDownmix;
-	assert(OpenALAudioDecoder::decodeFromMemory(stereoWav.wavBytes.data(), stereoWav.wavBytes.size(), decodedDownmix, TRUE));
-	assert(decodedDownmix.isValid());
-	assert(decodedDownmix.sampleRate == 44100);
-	assert(decodedDownmix.channels == 1);
-	assert(decodedDownmix.samples.size() == stereoWav.pcmSamples.size() / 2);
-	assert(std::fabs(decodedDownmix.durationMS - stereoWav.durationMS) < 1.0f);
+	TEST_ASSERT(OpenALAudioDecoder::decodeFromMemory(stereoWav.wavBytes.data(), stereoWav.wavBytes.size(), decodedDownmix, TRUE));
+	TEST_ASSERT(decodedDownmix.isValid());
+	TEST_ASSERT(decodedDownmix.sampleRate == 44100);
+	TEST_ASSERT(decodedDownmix.channels == 1);
+	TEST_ASSERT(decodedDownmix.samples.size() == stereoWav.pcmSamples.size() / 2);
+	TEST_ASSERT(std::fabs(decodedDownmix.durationMS - stereoWav.durationMS) < 1.0f);
 
 	// 4) Decode from engine File* via custom FFmpeg AVIOContext
 	const std::filesystem::path diskPath = tmp.dir / "Sounds" / "mono_tone.wav";
 	File *engineFile = TheFileSystem->openFile(diskPath.c_str(), File::READ | File::BINARY);
-	assert(engineFile != nullptr);
+	TEST_ASSERT(engineFile != nullptr);
 	DecodedAudioData decodedFile;
-	assert(OpenALAudioDecoder::decodeFromFile(engineFile, decodedFile, FALSE));
+	TEST_ASSERT(OpenALAudioDecoder::decodeFromFile(engineFile, decodedFile, FALSE));
 	engineFile->close();
-	assert(decodedFile.sampleRate == 22050);
-	assert(decodedFile.channels == 1);
-	assert(decodedFile.samples == monoWav.pcmSamples);
+	TEST_ASSERT(decodedFile.sampleRate == 22050);
+	TEST_ASSERT(decodedFile.channels == 1);
+	TEST_ASSERT(decodedFile.samples == monoWav.pcmSamples);
 
 	// 5) Probe duration from path
 	const Real probedMS = OpenALAudioDecoder::probeDurationMS(AsciiString(diskPath.c_str()));
-	assert(std::fabs(probedMS - monoWav.durationMS) < 2.0f);
+	TEST_ASSERT(std::fabs(probedMS - monoWav.durationMS) < 2.0f);
 
 	// 6) Corrupt data must fail cleanly
 	const UnsignedByte garbage[] = { 0x01, 0x02, 0x03, 0x04, 0x05 };
 	DecodedAudioData badOut;
-	assert(!OpenALAudioDecoder::decodeFromMemory(garbage, sizeof(garbage), badOut, FALSE));
-	assert(!badOut.isValid());
+	TEST_ASSERT(!OpenALAudioDecoder::decodeFromMemory(garbage, sizeof(garbage), badOut, FALSE));
+	TEST_ASSERT(!badOut.isValid());
 }
 
 void exerciseAudioManager(const TempDirGuard &tmp, Bool expectVirtualMode)
 {
 	AudioManager *baseMgr = CreateOpenALAudioManager();
-	assert(baseMgr != nullptr);
+	TEST_ASSERT(baseMgr != nullptr);
 	auto *mgr = dynamic_cast<OpenALAudioManager *>(baseMgr);
-	assert(mgr != nullptr);
+	TEST_ASSERT(mgr != nullptr);
 
 	TheAudio = mgr;
 	if (expectVirtualMode)
@@ -433,21 +378,21 @@ void exerciseAudioManager(const TempDirGuard &tmp, Bool expectVirtualMode)
 
 	if (expectVirtualMode)
 	{
-		assert(mgr->isVirtualMode());
-		assert(mgr->getDevice() == nullptr);
+		TEST_ASSERT(mgr->isVirtualMode());
+		TEST_ASSERT(mgr->getDevice() == nullptr);
 	}
 	else
 	{
-		assert(!mgr->isVirtualMode());
-		assert(mgr->getDevice() != nullptr);
+		TEST_ASSERT(!mgr->isVirtualMode());
+		TEST_ASSERT(mgr->getDevice() != nullptr);
 	}
 
-	assert(mgr->getProviderCount() >= 1);
-	assert(mgr->getSelectedProvider() != PROVIDER_ERROR);
-	assert(!mgr->getProviderName(0).isEmpty());
-	assert(mgr->getNum2DSamples() > 0);
-	assert(mgr->getNum3DSamples() > 0);
-	assert(mgr->getNumStreams() > 0);
+	TEST_ASSERT(mgr->getProviderCount() >= 1);
+	TEST_ASSERT(mgr->getSelectedProvider() != PROVIDER_ERROR);
+	TEST_ASSERT(!mgr->getProviderName(0).isEmpty());
+	TEST_ASSERT(mgr->getNum2DSamples() > 0);
+	TEST_ASSERT(mgr->getNum3DSamples() > 0);
+	TEST_ASSERT(mgr->getNumStreams() > 0);
 
 	// Point audio settings to our temp directory layout
 	AudioSettings *settings = mgr->friend_getAudioSettings();
@@ -469,89 +414,89 @@ void exerciseAudioManager(const TempDirGuard &tmp, Bool expectVirtualMode)
 	// Verify file length query
 	const std::string monoPath = (tmp.dir / "Sounds" / "mono_tone.wav").string();
 	const Real lenMS = mgr->getFileLengthMS(AsciiString(monoPath.c_str()));
-	assert(lenMS > 1500.0f && lenMS < 2500.0f);
+	TEST_ASSERT(lenMS > 1500.0f && lenMS < 2500.0f);
 
 	// Listener position & orientation
 	Coord3D listenerPos{ 100.0f, 200.0f, 50.0f };
 	Coord3D listenerOrient{ 0.0f, 1.0f, 0.0f };
 	mgr->setListenerPosition(&listenerPos, &listenerOrient);
-	assert(mgr->getListenerPosition()->x == 100.0f);
-	assert(mgr->getListenerPosition()->y == 200.0f);
-	assert(mgr->getListenerPosition()->z == 50.0f);
+	TEST_ASSERT(mgr->getListenerPosition()->x == 100.0f);
+	TEST_ASSERT(mgr->getListenerPosition()->y == 200.0f);
+	TEST_ASSERT(mgr->getListenerPosition()->z == 50.0f);
 
 	// 1) Play 2D sound
 	AudioEventRTS uiEvent("TestUI2D");
 	const AudioHandle h2d = mgr->addAudioEvent(&uiEvent);
-	assert(h2d >= AHSV_FirstHandle);
+	TEST_ASSERT(h2d >= AHSV_FirstHandle);
 
 	// 2) Play 3D positional sound (uses stereo WAV to also exercise mono downmix)
 	Coord3D sourcePos{ 140.0f, 220.0f, 50.0f };
 	AudioEventRTS worldEvent("TestWorld3D", &sourcePos);
 	const AudioHandle h3d = mgr->addAudioEvent(&worldEvent);
-	assert(h3d >= AHSV_FirstHandle);
+	TEST_ASSERT(h3d >= AHSV_FirstHandle);
 
 	// 3) Play Speech stream
 	AudioEventRTS speechEvent("TestSpeech");
 	const AudioHandle hSpeech = mgr->addAudioEvent(&speechEvent);
-	assert(hSpeech >= AHSV_FirstHandle);
+	TEST_ASSERT(hSpeech >= AHSV_FirstHandle);
 
 	// 4) Play Music track
 	AudioEventRTS musicEvent("TestMusic1");
 	const AudioHandle hMusic = mgr->addAudioEvent(&musicEvent);
-	assert(hMusic >= AHSV_FirstHandle);
+	TEST_ASSERT(hMusic >= AHSV_FirstHandle);
 
 	// Process queued requests and verify active playback
 	mgr->update();
-	assert(mgr->isCurrentlyPlaying(h2d));
-	assert(mgr->isCurrentlyPlaying(h3d));
-	assert(mgr->has3DSound(h3d));
-	assert(mgr->isCurrentlyPlaying(hSpeech));
-	assert(mgr->isCurrentlyPlaying(hMusic));
-	assert(mgr->isMusicPlaying());
-	assert(mgr->getMusicTrackName() == AsciiString("TestMusic1"));
-	assert(mgr->has3DSensitiveStreamsPlaying());
-	assert(mgr->getActive2DSoundCount() == 1);
-	assert(mgr->getActive3DSoundCount() == 1);
-	assert(mgr->getActiveStreamCount() == 2);
+	TEST_ASSERT(mgr->isCurrentlyPlaying(h2d));
+	TEST_ASSERT(mgr->isCurrentlyPlaying(h3d));
+	TEST_ASSERT(mgr->has3DSound(h3d));
+	TEST_ASSERT(mgr->isCurrentlyPlaying(hSpeech));
+	TEST_ASSERT(mgr->isCurrentlyPlaying(hMusic));
+	TEST_ASSERT(mgr->isMusicPlaying());
+	TEST_ASSERT(mgr->getMusicTrackName() == AsciiString("TestMusic1"));
+	TEST_ASSERT(mgr->has3DSensitiveStreamsPlaying());
+	TEST_ASSERT(mgr->getActive2DSoundCount() == 1);
+	TEST_ASSERT(mgr->getActive3DSoundCount() == 1);
+	TEST_ASSERT(mgr->getActiveStreamCount() == 2);
 
 	// 5) Volume adjustments & hardware/surround toggles
 	mgr->setVolume(0.5f, static_cast<AudioAffect>(AudioAffect_Sound | AudioAffect_SystemSetting));
 	mgr->setVolume(0.6f, static_cast<AudioAffect>(AudioAffect_Sound3D | AudioAffect_SystemSetting));
 	mgr->setVolume(0.4f, static_cast<AudioAffect>(AudioAffect_Music | AudioAffect_SystemSetting));
 	mgr->setVolume(0.7f, static_cast<AudioAffect>(AudioAffect_Speech | AudioAffect_SystemSetting));
-	assert(std::fabs(mgr->getVolume(AudioAffect_Sound) - 0.5f) < 1e-4f);
-	assert(std::fabs(mgr->getVolume(AudioAffect_Sound3D) - 0.6f) < 1e-4f);
-	assert(std::fabs(mgr->getVolume(AudioAffect_Music) - 0.4f) < 1e-4f);
-	assert(std::fabs(mgr->getVolume(AudioAffect_Speech) - 0.7f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Sound) - 0.5f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Sound3D) - 0.6f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Music) - 0.4f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Speech) - 0.7f) < 1e-4f);
 
 	mgr->setAudioEventVolumeOverride(AsciiString("TestUI2D"), 0.25f);
 	mgr->setHardwareAccelerated(TRUE);
-	assert(mgr->getHardwareAccelerated());
+	TEST_ASSERT(mgr->getHardwareAccelerated());
 	mgr->setSpeakerSurround(TRUE);
-	assert(mgr->getSpeakerSurround());
+	TEST_ASSERT(mgr->getSpeakerSurround());
 	mgr->update();
 
 	// 6) Focus loss / regain
 	mgr->loseFocus();
-	assert(mgr->getVolume(AudioAffect_Sound) == 0.0f);
-	assert(mgr->getVolume(AudioAffect_Music) == 0.0f);
+	TEST_ASSERT(mgr->getVolume(AudioAffect_Sound) == 0.0f);
+	TEST_ASSERT(mgr->getVolume(AudioAffect_Music) == 0.0f);
 	mgr->regainFocus();
-	assert(std::fabs(mgr->getVolume(AudioAffect_Sound) - 0.5f) < 1e-4f);
-	assert(std::fabs(mgr->getVolume(AudioAffect_Music) - 0.4f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Sound) - 0.5f) < 1e-4f);
+	TEST_ASSERT(std::fabs(mgr->getVolume(AudioAffect_Music) - 0.4f) < 1e-4f);
 
 	// 7) Pause & resume
 	mgr->pauseAudio(AudioAffect_All);
 	mgr->update();
-	assert(mgr->isCurrentlyPlaying(h2d));
-	assert(mgr->isCurrentlyPlaying(h3d));
-	assert(mgr->isMusicPlaying());
+	TEST_ASSERT(mgr->isCurrentlyPlaying(h2d));
+	TEST_ASSERT(mgr->isCurrentlyPlaying(h3d));
+	TEST_ASSERT(mgr->isMusicPlaying());
 	mgr->resumeAudio(AudioAffect_All);
 	mgr->update();
 
 	// 8) Music fade-out via AHSV_StopTheMusicFade
 	mgr->removeAudioEvent(AHSV_StopTheMusicFade);
 	mgr->update(); // moves music from m_playingStreams to m_fadingAudio
-	assert(!mgr->isMusicPlaying());
+	TEST_ASSERT(!mgr->isMusicPlaying());
 	for (Int i = 0; i < 6; ++i)
 	{
 		mgr->update();
@@ -564,17 +509,17 @@ void exerciseAudioManager(const TempDirGuard &tmp, Bool expectVirtualMode)
 
 	// 10) Stop remaining audio & verify cleanup
 	mgr->stopAudio(AudioAffect_All);
-	assert(!mgr->isCurrentlyPlaying(h2d));
-	assert(!mgr->isCurrentlyPlaying(h3d));
-	assert(!mgr->isCurrentlyPlaying(hSpeech));
+	TEST_ASSERT(!mgr->isCurrentlyPlaying(h2d));
+	TEST_ASSERT(!mgr->isCurrentlyPlaying(h3d));
+	TEST_ASSERT(!mgr->isCurrentlyPlaying(hSpeech));
 	mgr->update();
-	assert(mgr->getActive2DSoundCount() == 0);
-	assert(mgr->getActive3DSoundCount() == 0);
-	assert(mgr->getActiveStreamCount() == 0);
+	TEST_ASSERT(mgr->getActive2DSoundCount() == 0);
+	TEST_ASSERT(mgr->getActive3DSoundCount() == 0);
+	TEST_ASSERT(mgr->getActiveStreamCount() == 0);
 
 	mgr->reset();
 	delete mgr;
-	assert(TheAudio == nullptr);
+	TEST_ASSERT(TheAudio == nullptr);
 }
 
 } // namespace
@@ -631,7 +576,7 @@ int main()
 	TheNameKeyGenerator = nullptr;
 
 	shutdownMemoryManager();
-	assert(!isMemoryManagerOfficiallyInited());
+	TEST_ASSERT(!isMemoryManagerOfficiallyInited());
 
 	if (origDrivers)
 	{

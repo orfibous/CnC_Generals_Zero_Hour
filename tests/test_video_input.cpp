@@ -15,7 +15,12 @@
 #include "LinuxMain.h"
 #include "VideoDevice/FFmpeg/FFmpegVideoPlayer.h"
 
-#include <cassert>
+#define TEST_ASSERT(expr) do { \
+    if (!(expr)) { \
+        std::fprintf(stderr, "TEST_ASSERT failed at %s:%d: %s\n", __FILE__, __LINE__, #expr); \
+        std::abort(); \
+    } \
+} while (false)
 #include <cstdint>
 #include <cstdio>
 #include <cstdlib>
@@ -186,16 +191,16 @@ void createSyntheticYuv420pAvi( const char *outputPath )
 
 	AVFormatContext *fmtCtx = NULL;
 	int ret = avformat_alloc_output_context2( &fmtCtx, NULL, "avi", outputPath );
-	assert( ret >= 0 && fmtCtx != NULL );
+	TEST_ASSERT( ret >= 0 && fmtCtx != NULL );
 
 	const AVCodec *codec = avcodec_find_encoder( AV_CODEC_ID_RAWVIDEO );
-	assert( codec != NULL );
+	TEST_ASSERT( codec != NULL );
 
 	AVStream *stream = avformat_new_stream( fmtCtx, NULL );
-	assert( stream != NULL );
+	TEST_ASSERT( stream != NULL );
 
 	AVCodecContext *codecCtx = avcodec_alloc_context3( codec );
-	assert( codecCtx != NULL );
+	TEST_ASSERT( codecCtx != NULL );
 	codecCtx->codec_id = AV_CODEC_ID_RAWVIDEO;
 	codecCtx->codec_type = AVMEDIA_TYPE_VIDEO;
 	codecCtx->width = kW;
@@ -206,34 +211,34 @@ void createSyntheticYuv420pAvi( const char *outputPath )
 	codecCtx->color_range = AVCOL_RANGE_MPEG;
 
 	ret = avcodec_open2( codecCtx, codec, NULL );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 
 	ret = avcodec_parameters_from_context( stream->codecpar, codecCtx );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 	stream->time_base = codecCtx->time_base;
 	stream->avg_frame_rate = codecCtx->framerate;
 
 	ret = avio_open( &fmtCtx->pb, outputPath, AVIO_FLAG_WRITE );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 
 	ret = avformat_write_header( fmtCtx, NULL );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 
 	AVFrame *frame = av_frame_alloc();
 	AVPacket *pkt = av_packet_alloc();
-	assert( frame != NULL && pkt != NULL );
+	TEST_ASSERT( frame != NULL && pkt != NULL );
 
 	frame->format = codecCtx->pix_fmt;
 	frame->width = kW;
 	frame->height = kH;
 	frame->color_range = AVCOL_RANGE_MPEG;
 	ret = av_frame_get_buffer( frame, 1 );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 
 	for ( int f = 0; f < kFrames; ++f )
 	{
 		ret = av_frame_make_writable( frame );
-		assert( ret >= 0 );
+		TEST_ASSERT( ret >= 0 );
 
 		for ( int y = 0; y < kH; ++y )
 			std::memset( frame->data[ 0 ] + y * frame->linesize[ 0 ], colors[ f ][ 0 ], kW );
@@ -245,17 +250,17 @@ void createSyntheticYuv420pAvi( const char *outputPath )
 
 		frame->pts = f;
 		ret = avcodec_send_frame( codecCtx, frame );
-		assert( ret >= 0 );
+		TEST_ASSERT( ret >= 0 );
 
 		while ( ( ret = avcodec_receive_packet( codecCtx, pkt ) ) == 0 )
 		{
 			av_packet_rescale_ts( pkt, codecCtx->time_base, stream->time_base );
 			pkt->stream_index = stream->index;
 			ret = av_interleaved_write_frame( fmtCtx, pkt );
-			assert( ret >= 0 );
+			TEST_ASSERT( ret >= 0 );
 			av_packet_unref( pkt );
 		}
-		assert( ret == AVERROR( EAGAIN ) || ret == AVERROR_EOF );
+		TEST_ASSERT( ret == AVERROR( EAGAIN ) || ret == AVERROR_EOF );
 	}
 
 	avcodec_send_frame( codecCtx, NULL );
@@ -264,12 +269,12 @@ void createSyntheticYuv420pAvi( const char *outputPath )
 		av_packet_rescale_ts( pkt, codecCtx->time_base, stream->time_base );
 		pkt->stream_index = stream->index;
 		ret = av_interleaved_write_frame( fmtCtx, pkt );
-		assert( ret >= 0 );
+		TEST_ASSERT( ret >= 0 );
 		av_packet_unref( pkt );
 	}
 
 	ret = av_write_trailer( fmtCtx );
-	assert( ret >= 0 );
+	TEST_ASSERT( ret >= 0 );
 
 	av_packet_free( &pkt );
 	av_frame_free( &frame );
@@ -305,7 +310,7 @@ void testFFmpegVideoPlayer()
 {
 	char tmpPath[] = "/tmp/zh-test-video-XXXXXX";
 	int fd = mkstemp( tmpPath );
-	assert( fd >= 0 );
+	TEST_ASSERT( fd >= 0 );
 	close( fd );
 	std::string aviPath = std::string( tmpPath ) + ".avi";
 	unlink( tmpPath );
@@ -313,42 +318,42 @@ void testFFmpegVideoPlayer()
 	createSyntheticYuv420pAvi( aviPath.c_str() );
 
 	VideoPlayerInterface *playerIface = CreateFFmpegVideoPlayer();
-	assert( playerIface != NULL );
+	TEST_ASSERT( playerIface != NULL );
 	FFmpegVideoPlayer *player = dynamic_cast<FFmpegVideoPlayer *>( playerIface );
-	assert( player != NULL );
+	TEST_ASSERT( player != NULL );
 
 	player->init();
 	player->notifyVideoPlayerOfNewProvider( TRUE );
-	assert( player->hasAudioProvider() == TRUE );
+	TEST_ASSERT( player->hasAudioProvider() == TRUE );
 	player->notifyVideoPlayerOfNewProvider( FALSE );
-	assert( player->hasAudioProvider() == FALSE );
+	TEST_ASSERT( player->hasAudioProvider() == FALSE );
 
 	// Register synthetic movie entry
 	Video vid;
 	vid.m_internalName = "SyntheticTest";
 	vid.m_filename = aviPath.c_str();
 	player->addVideo( &vid );
-	assert( player->getNumVideos() == 1 );
+	TEST_ASSERT( player->getNumVideos() == 1 );
 
 	// 1. Open from OS path and verify decoding + YUV420P->RGB pixel conversion
 	{
 		VideoStreamInterface *stream = player->open( AsciiString( "SyntheticTest" ) );
-		assert( stream != NULL );
-		assert( dynamic_cast<FFmpegVideoStream *>( stream ) != NULL );
-		assert( stream->width() == 32 );
-		assert( stream->height() == 32 );
-		assert( stream->frameCount() == 3 );
-		assert( stream->frameIndex() == 0 );
-		assert( stream->isFrameReady() == TRUE );
+		TEST_ASSERT( stream != NULL );
+		TEST_ASSERT( dynamic_cast<FFmpegVideoStream *>( stream ) != NULL );
+		TEST_ASSERT( stream->width() == 32 );
+		TEST_ASSERT( stream->height() == 32 );
+		TEST_ASSERT( stream->frameCount() == 3 );
+		TEST_ASSERT( stream->frameIndex() == 0 );
+		TEST_ASSERT( stream->isFrameReady() == TRUE );
 
 		MemoryVideoBuffer buf32( VideoBuffer::TYPE_X8R8G8B8 );
 		MemoryVideoBuffer buf565( VideoBuffer::TYPE_R5G6B5 );
 		MemoryVideoBuffer buf24( VideoBuffer::TYPE_R8G8B8 );
 		MemoryVideoBuffer buf555( VideoBuffer::TYPE_X1R5G5B5 );
-		assert( buf32.allocate( 32, 32 ) == TRUE );
-		assert( buf565.allocate( 32, 32 ) == TRUE );
-		assert( buf24.allocate( 32, 32 ) == TRUE );
-		assert( buf555.allocate( 32, 32 ) == TRUE );
+		TEST_ASSERT( buf32.allocate( 32, 32 ) == TRUE );
+		TEST_ASSERT( buf565.allocate( 32, 32 ) == TRUE );
+		TEST_ASSERT( buf24.allocate( 32, 32 ) == TRUE );
+		TEST_ASSERT( buf555.allocate( 32, 32 ) == TRUE );
 
 		// Frame 0: Red
 		stream->frameDecompress();
@@ -356,58 +361,58 @@ void testFFmpegVideoPlayer()
 		stream->frameRender( &buf565 );
 		stream->frameRender( &buf24 );
 		stream->frameRender( &buf555 );
-		assert( buf32.isLocked() == FALSE );
-		assert( buf565.isLocked() == FALSE );
+		TEST_ASSERT( buf32.isLocked() == FALSE );
+		TEST_ASSERT( buf565.isLocked() == FALSE );
 
 		uint8_t r = 0, g = 0, b = 0, a = 0;
 		unpackX8R8G8B8( buf32, 16, 16, r, g, b, a );
-		assert( a == 0xFF );
-		assert( r >= 240 && g <= 15 && b <= 15 );
+		TEST_ASSERT( a == 0xFF );
+		TEST_ASSERT( r >= 240 && g <= 15 && b <= 15 );
 
 		uint8_t r5 = 0, g6 = 0, b5 = 0;
 		unpackR5G6B5( buf565, 16, 16, r5, g6, b5 );
-		assert( r5 >= 29 && g6 <= 3 && b5 <= 3 );
+		TEST_ASSERT( r5 >= 29 && g6 <= 3 && b5 <= 3 );
 
 		// Check R8G8B8 (BGR order in memory)
 		const uint8_t *px24 = buf24.data() + 16 * buf24.pitch() + 16 * 3;
-		assert( px24[ 2 ] >= 240 && px24[ 1 ] <= 15 && px24[ 0 ] <= 15 );
+		TEST_ASSERT( px24[ 2 ] >= 240 && px24[ 1 ] <= 15 && px24[ 0 ] <= 15 );
 
 		// Check X1R5G5B5
 		uint16_t px555 = 0;
 		std::memcpy( &px555, buf555.data() + 16 * buf555.pitch() + 16 * 2, sizeof( px555 ) );
-		assert( ( ( px555 >> 10 ) & 0x1Fu ) >= 29 );
-		assert( ( ( px555 >> 5 ) & 0x1Fu ) <= 2 );
-		assert( ( px555 & 0x1Fu ) <= 2 );
+		TEST_ASSERT( ( ( px555 >> 10 ) & 0x1Fu ) >= 29 );
+		TEST_ASSERT( ( ( px555 >> 5 ) & 0x1Fu ) <= 2 );
+		TEST_ASSERT( ( px555 & 0x1Fu ) <= 2 );
 
 		// Frame 1: Green
 		stream->frameNext();
-		assert( stream->frameIndex() == 1 );
+		TEST_ASSERT( stream->frameIndex() == 1 );
 		stream->frameDecompress();
 		stream->frameRender( &buf32 );
 		unpackX8R8G8B8( buf32, 10, 20, r, g, b, a );
-		assert( g >= 240 && r <= 15 && b <= 15 );
+		TEST_ASSERT( g >= 240 && r <= 15 && b <= 15 );
 
 		// Frame 2: Blue
 		stream->frameNext();
-		assert( stream->frameIndex() == 2 );
+		TEST_ASSERT( stream->frameIndex() == 2 );
 		stream->frameDecompress();
 		stream->frameRender( &buf32 );
 		stream->frameRender( &buf565 );
 		unpackX8R8G8B8( buf32, 5, 5, r, g, b, a );
-		assert( b >= 240 && r <= 15 && g <= 15 );
+		TEST_ASSERT( b >= 240 && r <= 15 && g <= 15 );
 		unpackR5G6B5( buf565, 5, 5, r5, g6, b5 );
-		assert( b5 >= 29 && r5 <= 3 && g6 <= 3 );
+		TEST_ASSERT( b5 >= 29 && r5 <= 3 && g6 <= 3 );
 
 		// Seek back to Frame 0 via frameGoto
 		stream->frameGoto( 0 );
-		assert( stream->frameIndex() == 0 );
+		TEST_ASSERT( stream->frameIndex() == 0 );
 		stream->frameDecompress();
 		stream->frameRender( &buf32 );
 		unpackX8R8G8B8( buf32, 0, 0, r, g, b, a );
-		assert( r >= 240 && g <= 15 && b <= 15 );
+		TEST_ASSERT( r >= 240 && g <= 15 && b <= 15 );
 
 		stream->close();
-		assert( player->firstStream() == NULL );
+		TEST_ASSERT( player->firstStream() == NULL );
 	}
 
 	// 2. Open via engine File* (custom AVIOContext path, as used for .big archives)
@@ -418,27 +423,27 @@ void testFFmpegVideoPlayer()
 		TheFileSystem = &fs;
 
 		VideoStreamInterface *stream = player->open( AsciiString( "SyntheticTest" ) );
-		assert( stream != NULL );
-		assert( dynamic_cast<FFmpegVideoStream *>( stream ) != NULL );
-		assert( stream->width() == 32 && stream->height() == 32 );
+		TEST_ASSERT( stream != NULL );
+		TEST_ASSERT( dynamic_cast<FFmpegVideoStream *>( stream ) != NULL );
+		TEST_ASSERT( stream->width() == 32 && stream->height() == 32 );
 		MemoryVideoBuffer buf32( VideoBuffer::TYPE_X8R8G8B8 );
-		assert( buf32.allocate( 32, 32 ) == TRUE );
+		TEST_ASSERT( buf32.allocate( 32, 32 ) == TRUE );
 		stream->frameDecompress();
 		stream->frameRender( &buf32 );
 		uint8_t r = 0, g = 0, b = 0, a = 0;
 		unpackX8R8G8B8( buf32, 8, 8, r, g, b, a );
-		assert( r >= 240 && g <= 15 && b <= 15 );
+		TEST_ASSERT( r >= 240 && g <= 15 && b <= 15 );
 		stream->close();
 
 		// Also test load() / openToMemory()
 		VideoStreamInterface *memStream = player->openToMemory( AsciiString( "SyntheticTest" ) );
-		assert( memStream != NULL );
-		assert( dynamic_cast<FFmpegVideoStream *>( memStream ) != NULL );
+		TEST_ASSERT( memStream != NULL );
+		TEST_ASSERT( dynamic_cast<FFmpegVideoStream *>( memStream ) != NULL );
 		memStream->frameGoto( 2 );
 		memStream->frameDecompress();
 		memStream->frameRender( &buf32 );
 		unpackX8R8G8B8( buf32, 8, 8, r, g, b, a );
-		assert( b >= 240 && r <= 15 && g <= 15 );
+		TEST_ASSERT( b >= 240 && r <= 15 && g <= 15 );
 		memStream->close();
 
 		TheFileSystem = NULL;
@@ -448,19 +453,19 @@ void testFFmpegVideoPlayer()
 	// 3. Graceful NullVideoStream fallback for missing video file
 	{
 		VideoStreamInterface *missing = player->open( AsciiString( "/tmp/definitely-missing-cnc-movie.bik" ) );
-		assert( missing != NULL );
-		assert( dynamic_cast<NullVideoStream *>( missing ) != NULL );
-		assert( missing->width() == 0 );
-		assert( missing->height() == 0 );
-		assert( missing->frameIndex() == 0 );
-		assert( missing->frameCount() == 1 );
-		assert( missing->isFrameReady() == TRUE );
+		TEST_ASSERT( missing != NULL );
+		TEST_ASSERT( dynamic_cast<NullVideoStream *>( missing ) != NULL );
+		TEST_ASSERT( missing->width() == 0 );
+		TEST_ASSERT( missing->height() == 0 );
+		TEST_ASSERT( missing->frameIndex() == 0 );
+		TEST_ASSERT( missing->frameCount() == 1 );
+		TEST_ASSERT( missing->isFrameReady() == TRUE );
 		missing->frameDecompress();
 		missing->frameRender( NULL );
 		missing->frameNext();
-		assert( missing->frameIndex() == 0 );
+		TEST_ASSERT( missing->frameIndex() == 0 );
 		missing->close();
-		assert( player->firstStream() == NULL );
+		TEST_ASSERT( player->firstStream() == NULL );
 	}
 
 	player->deinit();
@@ -471,24 +476,24 @@ void testFFmpegVideoPlayer()
 void testSDLKeyboard()
 {
 	// Verify USB HID / SDL scancode -> KeyDefs.h lookup table
-	assert( SDLKeyboard::translateSDLScancode( 4 ) == KEY_A );
-	assert( SDLKeyboard::translateSDLScancode( 29 ) == KEY_Z );
-	assert( SDLKeyboard::translateSDLScancode( 30 ) == KEY_1 );
-	assert( SDLKeyboard::translateSDLScancode( 39 ) == KEY_0 );
-	assert( SDLKeyboard::translateSDLScancode( 40 ) == KEY_ENTER );
-	assert( SDLKeyboard::translateSDLScancode( 41 ) == KEY_ESC );
-	assert( SDLKeyboard::translateSDLScancode( 44 ) == KEY_SPACE );
-	assert( SDLKeyboard::translateSDLScancode( 58 ) == KEY_F1 );
-	assert( SDLKeyboard::translateSDLScancode( 69 ) == KEY_F12 );
-	assert( SDLKeyboard::translateSDLScancode( 82 ) == KEY_UP );
-	assert( SDLKeyboard::translateSDLScancode( 224 ) == KEY_LCTRL );
-	assert( SDLKeyboard::translateSDLScancode( 225 ) == KEY_LSHIFT );
-	assert( SDLKeyboard::translateSDLScancode( 226 ) == KEY_LALT );
-	assert( SDLKeyboard::translateSDLScancode( 228 ) == KEY_RCTRL );
-	assert( SDLKeyboard::translateSDLScancode( 229 ) == KEY_RSHIFT );
-	assert( SDLKeyboard::translateSDLScancode( 230 ) == KEY_RALT );
-	assert( SDLKeyboard::translateSDLScancode( -1 ) == KEY_NONE );
-	assert( SDLKeyboard::translateSDLScancode( 999 ) == KEY_NONE );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 4 ) == KEY_A );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 29 ) == KEY_Z );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 30 ) == KEY_1 );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 39 ) == KEY_0 );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 40 ) == KEY_ENTER );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 41 ) == KEY_ESC );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 44 ) == KEY_SPACE );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 58 ) == KEY_F1 );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 69 ) == KEY_F12 );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 82 ) == KEY_UP );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 224 ) == KEY_LCTRL );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 225 ) == KEY_LSHIFT );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 226 ) == KEY_LALT );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 228 ) == KEY_RCTRL );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 229 ) == KEY_RSHIFT );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 230 ) == KEY_RALT );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( -1 ) == KEY_NONE );
+	TEST_ASSERT( SDLKeyboard::translateSDLScancode( 999 ) == KEY_NONE );
 
 	SDLKeyboard kbd;
 	kbd.init();
@@ -499,62 +504,62 @@ void testSDLKeyboard()
 
 	KeyboardIO io1;
 	kbd.getKey( &io1 );
-	assert( io1.key == KEY_W );
-	assert( ( io1.state & KEY_STATE_DOWN ) != 0 );
-	assert( io1.status == KeyboardIO::STATUS_UNUSED );
-	assert( io1.sequence > 0 );
+	TEST_ASSERT( io1.key == KEY_W );
+	TEST_ASSERT( ( io1.state & KEY_STATE_DOWN ) != 0 );
+	TEST_ASSERT( io1.status == KeyboardIO::STATUS_UNUSED );
+	TEST_ASSERT( io1.sequence > 0 );
 
 	KeyboardIO io2;
 	kbd.getKey( &io2 );
-	assert( io2.key == KEY_W );
-	assert( ( io2.state & KEY_STATE_UP ) != 0 );
-	assert( io2.sequence > io1.sequence );
+	TEST_ASSERT( io2.key == KEY_W );
+	TEST_ASSERT( ( io2.state & KEY_STATE_UP ) != 0 );
+	TEST_ASSERT( io2.sequence > io1.sequence );
 
 	KeyboardIO ioEmpty;
 	kbd.getKey( &ioEmpty );
-	assert( ioEmpty.key == KEY_NONE );
+	TEST_ASSERT( ioEmpty.key == KEY_NONE );
 
 	// Full Keyboard::update() with modifier handling
 	kbd.pushKeyEvent( KEY_LSHIFT, TRUE );
 	kbd.pushKeyEvent( KEY_A, TRUE );
 	kbd.update();
 
-	assert( kbd.isShift() == TRUE );
-	assert( ( kbd.getModifierFlags() & KEY_STATE_LSHIFT ) != 0 );
+	TEST_ASSERT( kbd.isShift() == TRUE );
+	TEST_ASSERT( ( kbd.getModifierFlags() & KEY_STATE_LSHIFT ) != 0 );
 	KeyboardIO *first = kbd.getFirstKey();
-	assert( first[ 0 ].key == KEY_LSHIFT );
-	assert( ( first[ 0 ].state & KEY_STATE_DOWN ) != 0 );
-	assert( first[ 1 ].key == KEY_A );
-	assert( ( first[ 1 ].state & KEY_STATE_DOWN ) != 0 );
-	assert( ( first[ 1 ].state & KEY_STATE_LSHIFT ) != 0 );
-	assert( first[ 2 ].key == KEY_NONE );
+	TEST_ASSERT( first[ 0 ].key == KEY_LSHIFT );
+	TEST_ASSERT( ( first[ 0 ].state & KEY_STATE_DOWN ) != 0 );
+	TEST_ASSERT( first[ 1 ].key == KEY_A );
+	TEST_ASSERT( ( first[ 1 ].state & KEY_STATE_DOWN ) != 0 );
+	TEST_ASSERT( ( first[ 1 ].state & KEY_STATE_LSHIFT ) != 0 );
+	TEST_ASSERT( first[ 2 ].key == KEY_NONE );
 
 	// Release modifier and key
 	kbd.pushKeyEvent( KEY_A, FALSE );
 	kbd.pushKeyEvent( KEY_LSHIFT, FALSE );
 	kbd.update();
 
-	assert( kbd.isShift() == FALSE );
+	TEST_ASSERT( kbd.isShift() == FALSE );
 	first = kbd.getFirstKey();
-	assert( first[ 0 ].key == KEY_A );
-	assert( ( first[ 0 ].state & KEY_STATE_UP ) != 0 );
-	assert( first[ 1 ].key == KEY_LSHIFT );
-	assert( ( first[ 1 ].state & KEY_STATE_UP ) != 0 );
-	assert( first[ 2 ].key == KEY_NONE );
+	TEST_ASSERT( first[ 0 ].key == KEY_A );
+	TEST_ASSERT( ( first[ 0 ].state & KEY_STATE_UP ) != 0 );
+	TEST_ASSERT( first[ 1 ].key == KEY_LSHIFT );
+	TEST_ASSERT( ( first[ 1 ].state & KEY_STATE_UP ) != 0 );
+	TEST_ASSERT( first[ 2 ].key == KEY_NONE );
 
 	// Caps lock toggle
-	assert( kbd.getCapsState() == FALSE );
+	TEST_ASSERT( kbd.getCapsState() == FALSE );
 	kbd.pushKeyEvent( KEY_CAPS, TRUE );
 	kbd.update();
-	assert( kbd.getCapsState() == TRUE );
+	TEST_ASSERT( kbd.getCapsState() == TRUE );
 
 	// Focus loss resets key state
 	kbd.pushKeyEvent( KEY_LCTRL, TRUE );
 	kbd.update();
-	assert( kbd.isCtrl() == TRUE );
+	TEST_ASSERT( kbd.isCtrl() == TRUE );
 	kbd.pushFocusLost();
 	kbd.update();
-	assert( kbd.isCtrl() == FALSE );
+	TEST_ASSERT( kbd.isCtrl() == FALSE );
 }
 
 void testSDLMouse()
@@ -566,36 +571,36 @@ void testSDLMouse()
 	// Bounds clamping
 	mouse.pushMouseMove( -50, 999, 100 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->pos.x == 0 );
-	assert( mouse.getMouseStatus()->pos.y == 479 );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.x == 0 );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.y == 479 );
 
 	mouse.pushMouseMove( 320, 240, 110 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->pos.x == 320 );
-	assert( mouse.getMouseStatus()->pos.y == 240 );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.x == 320 );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.y == 240 );
 
 	// Button down -> up -> double-click within threshold
 	mouse.setDoubleClickTimeMs( 400 );
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, TRUE, 1000 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->leftState == MBS_Down );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_Down );
 
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, FALSE, 1050 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->leftState == MBS_Up );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_Up );
 
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, TRUE, 1200 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->leftState == MBS_DoubleClick );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_DoubleClick );
 
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, FALSE, 1250 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->leftState == MBS_Up );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_Up );
 
 	// Click after double-click timeout must be single Down, not DoubleClick
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, TRUE, 2000 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->leftState == MBS_Down );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_Down );
 
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, FALSE, 2050 );
 	mouse.update();
@@ -604,37 +609,37 @@ void testSDLMouse()
 	mouse.pushMouseMove( 500, 400, 2100 );
 	mouse.pushMouseButton( SDLMouse::BUTTON_LEFT, TRUE, 2150 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->pos.x == 500 );
-	assert( mouse.getMouseStatus()->pos.y == 400 );
-	assert( mouse.getMouseStatus()->leftState == MBS_Down );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.x == 500 );
+	TEST_ASSERT( mouse.getMouseStatus()->pos.y == 400 );
+	TEST_ASSERT( mouse.getMouseStatus()->leftState == MBS_Down );
 
 	// Right & middle buttons
 	mouse.pushMouseButton( SDLMouse::BUTTON_RIGHT, TRUE, 2200 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->rightState == MBS_Down );
+	TEST_ASSERT( mouse.getMouseStatus()->rightState == MBS_Down );
 	mouse.pushMouseButton( SDLMouse::BUTTON_RIGHT, FALSE, 2220 );
 	mouse.update();
-	assert( mouse.getMouseStatus()->rightState == MBS_Up );
+	TEST_ASSERT( mouse.getMouseStatus()->rightState == MBS_Up );
 
 	// Wheel delta accumulation
 	mouse.pushMouseWheel( MOUSE_WHEEL_DELTA, 2300 );
 	mouse.pushMouseWheel( MOUSE_WHEEL_DELTA, 2305 );
 	mouse.pushMouseWheel( -MOUSE_WHEEL_DELTA, 2310 );
 	mouse.update();
-	assert( mouse.getWheelDelta() == MOUSE_WHEEL_DELTA );
-	assert( mouse.getMouseStatus()->wheelPos == MOUSE_WHEEL_DELTA );
+	TEST_ASSERT( mouse.getWheelDelta() == MOUSE_WHEEL_DELTA );
+	TEST_ASSERT( mouse.getMouseStatus()->wheelPos == MOUSE_WHEEL_DELTA );
 
 	// Visibility, cursor, capture hooks
 	mouse.setVisibility( TRUE );
-	assert( mouse.getVisibility() == TRUE );
+	TEST_ASSERT( mouse.getVisibility() == TRUE );
 	mouse.setVisibility( FALSE );
-	assert( mouse.getVisibility() == FALSE );
+	TEST_ASSERT( mouse.getVisibility() == FALSE );
 	mouse.setCursor( Mouse::NORMAL );
-	assert( mouse.getMouseCursor() == Mouse::NORMAL );
+	TEST_ASSERT( mouse.getMouseCursor() == Mouse::NORMAL );
 	mouse.capture();
-	assert( mouse.isCaptured() == TRUE );
+	TEST_ASSERT( mouse.isCaptured() == TRUE );
 	mouse.releaseCapture();
-	assert( mouse.isCaptured() == FALSE );
+	TEST_ASSERT( mouse.isCaptured() == FALSE );
 }
 
 void testSingleInstanceLockAndRuntime()
@@ -647,24 +652,24 @@ void testSingleInstanceLockAndRuntime()
 	LinuxSingleInstanceLock lock2( lockName );
 
 	Bool alreadyRunning = TRUE;
-	assert( lock1.acquire( &alreadyRunning ) == TRUE );
-	assert( alreadyRunning == FALSE );
-	assert( lock1.isLocked() == TRUE );
+	TEST_ASSERT( lock1.acquire( &alreadyRunning ) == TRUE );
+	TEST_ASSERT( alreadyRunning == FALSE );
+	TEST_ASSERT( lock1.isLocked() == TRUE );
 
 	// Second concurrent lock attempt must fail with alreadyRunning == TRUE
 	alreadyRunning = FALSE;
-	assert( lock2.acquire( &alreadyRunning ) == FALSE );
-	assert( alreadyRunning == TRUE );
-	assert( lock2.isLocked() == FALSE );
+	TEST_ASSERT( lock2.acquire( &alreadyRunning ) == FALSE );
+	TEST_ASSERT( alreadyRunning == TRUE );
+	TEST_ASSERT( lock2.isLocked() == FALSE );
 
 	// Release first lock; second lock must now succeed
 	lock1.release();
-	assert( lock1.isLocked() == FALSE );
+	TEST_ASSERT( lock1.isLocked() == FALSE );
 
 	alreadyRunning = TRUE;
-	assert( lock2.acquire( &alreadyRunning ) == TRUE );
-	assert( alreadyRunning == FALSE );
-	assert( lock2.isLocked() == TRUE );
+	TEST_ASSERT( lock2.acquire( &alreadyRunning ) == TRUE );
+	TEST_ASSERT( alreadyRunning == FALSE );
+	TEST_ASSERT( lock2.isLocked() == TRUE );
 
 	std::string lockPath = lock2.lockPath();
 	lock2.release();
@@ -683,22 +688,22 @@ void testSingleInstanceLockAndRuntime()
 	cfg.createWindow = FALSE;
 	cfg.lockName = lockName;
 
-	assert( runtime.initialize( 5, argv, cfg ) == TRUE );
-	assert( runtime.isInitialized() == TRUE );
-	assert( runtime.isAlreadyRunning() == FALSE );
-	assert( ApplicationIsWindowed == TRUE );
-	assert( runtime.getArgc() == 5 );
-	assert( std::strcmp( runtime.getArgv()[ 0 ], "generalszh" ) == 0 );
-	assert( std::strcmp( runtime.getArgv()[ 1 ], "-win" ) == 0 );
-	assert( std::strcmp( runtime.getArgv()[ 2 ], "-quickstart" ) == 0 );
-	assert( std::strcmp( runtime.getArgv()[ 3 ], "-xres" ) == 0 );
-	assert( std::strcmp( runtime.getArgv()[ 4 ], "1920" ) == 0 );
-	assert( runtime.serviceLinuxOS() == TRUE );
+	TEST_ASSERT( runtime.initialize( 5, argv, cfg ) == TRUE );
+	TEST_ASSERT( runtime.isInitialized() == TRUE );
+	TEST_ASSERT( runtime.isAlreadyRunning() == FALSE );
+	TEST_ASSERT( ApplicationIsWindowed == TRUE );
+	TEST_ASSERT( runtime.getArgc() == 5 );
+	TEST_ASSERT( std::strcmp( runtime.getArgv()[ 0 ], "generalszh" ) == 0 );
+	TEST_ASSERT( std::strcmp( runtime.getArgv()[ 1 ], "-win" ) == 0 );
+	TEST_ASSERT( std::strcmp( runtime.getArgv()[ 2 ], "-quickstart" ) == 0 );
+	TEST_ASSERT( std::strcmp( runtime.getArgv()[ 3 ], "-xres" ) == 0 );
+	TEST_ASSERT( std::strcmp( runtime.getArgv()[ 4 ], "1920" ) == 0 );
+	TEST_ASSERT( runtime.serviceLinuxOS() == TRUE );
 
 	// Concurrent runtime on the same lock must report alreadyRunning
 	LinuxMainRuntime runtime2;
-	assert( runtime2.initialize( 5, argv, cfg ) == FALSE );
-	assert( runtime2.isAlreadyRunning() == TRUE );
+	TEST_ASSERT( runtime2.initialize( 5, argv, cfg ) == FALSE );
+	TEST_ASSERT( runtime2.isAlreadyRunning() == TRUE );
 
 	std::string rtLockPath = runtime.getInstanceLock().lockPath();
 	runtime.shutdown();

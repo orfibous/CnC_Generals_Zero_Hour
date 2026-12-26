@@ -30,7 +30,7 @@ if(OpenAL_FOUND AND FFMPEG_FOUND)
         add_executable(${prefix}_test_openal_audio tests/test_openal_audio.cpp)
         target_link_libraries(${prefix}_test_openal_audio PRIVATE
             ${prefix}_openal_audio
-            ${prefix}_gameengine_common
+            ${prefix}_gameengine
         )
         target_link_options(${prefix}_test_openal_audio PRIVATE -Wl,--gc-sections)
         add_test(NAME ${prefix}_test_openal_audio COMMAND ${prefix}_test_openal_audio)

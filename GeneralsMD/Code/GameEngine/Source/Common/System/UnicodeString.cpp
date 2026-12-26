@@ -115,10 +115,16 @@ void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveDa
 			m_data->m_numCharsAllocated >= numCharsNeeded)
 	{
 		// no buffer manhandling is needed (it's already large enough, and unique to us)
+		// Use memmove because strToCopy / strToCat may alias inside m_data->peek() (e.g. trim()).
 		if (strToCopy)
-			wcscpy(m_data->peek(), strToCopy);
+			memmove(m_data->peek(), strToCopy, (wcslen(strToCopy) + 1) * sizeof(WideChar));
 		if (strToCat)
-			wcscat(m_data->peek(), strToCat);
+		{
+			WideChar* dst = m_data->peek();
+			size_t dstLen = wcslen(dst);
+			size_t catLen = wcslen(strToCat);
+			memmove(dst + dstLen, strToCat, (catLen + 1) * sizeof(WideChar));
+		}
 		return;
 	}
 

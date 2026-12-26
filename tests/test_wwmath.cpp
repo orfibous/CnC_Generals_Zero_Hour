@@ -8,7 +8,7 @@
 #include "quat.h"
 #include "vp.h"
 #include "colmath.h"
-#include "colmathplane.h"
+#include "colmathinlines.h"
 #include "aabox.h"
 #include "obbox.h"
 #include "sphere.h"

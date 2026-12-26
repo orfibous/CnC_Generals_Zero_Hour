@@ -150,7 +150,11 @@ target_compile_options(${prefix}_gameengine_common PRIVATE -ffunction-sections -
 if(BUILD_TESTING)
     add_executable(${prefix}_test_common tests/test_common.cpp)
     target_link_libraries(${prefix}_test_common PRIVATE ${prefix}_gameengine_common)
-    target_link_options(${prefix}_test_common PRIVATE -Wl,--gc-sections)
+    # Clang 21 -O2 -g emits _vtable$ relocations in .debug_addr for GC'd functions;
+    # strip debug sections on partial-engine --gc-sections unit tests so GNU ld.bfd links cleanly.
+    target_link_options(${prefix}_test_common PRIVATE
+        -Wl,--gc-sections
+        $<$<AND:$<CXX_COMPILER_ID:Clang>,$<NOT:$<CONFIG:Debug>>>:-Wl,--strip-debug>)
     add_test(NAME ${prefix}_test_common COMMAND ${prefix}_test_common)
     set_tests_properties(${prefix}_test_common PROPERTIES TIMEOUT 30)
 endif()

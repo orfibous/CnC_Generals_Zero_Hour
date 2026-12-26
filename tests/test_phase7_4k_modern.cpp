@@ -151,37 +151,39 @@ int main()
 	// -------------------------------------------------------------------------
 	// 3. GlobalLanguage::adjustFontSize() vertical HiDPI scaling (no 2.0x cap)
 	// -------------------------------------------------------------------------
-	GlobalLanguage lang;
-	TheWritableGlobalData->m_uiScale = 0.0f;
+	{
+		GlobalLanguage lang;
+		TheWritableGlobalData->m_uiScale = 0.0f;
 
-	TheWritableGlobalData->m_xResolution = 800;
-	TheWritableGlobalData->m_yResolution = 600;
-	CHECK(lang.adjustFontSize(10) == 10, "800x600: 10pt -> 10pt");
+		TheWritableGlobalData->m_xResolution = 800;
+		TheWritableGlobalData->m_yResolution = 600;
+		CHECK(lang.adjustFontSize(10) == 10, "800x600: 10pt -> 10pt");
 
-	TheWritableGlobalData->m_xResolution = 1920;
-	TheWritableGlobalData->m_yResolution = 1080;
-	CHECK(lang.adjustFontSize(10) == 18, "1920x1080: 10pt -> 18pt");
+		TheWritableGlobalData->m_xResolution = 1920;
+		TheWritableGlobalData->m_yResolution = 1080;
+		CHECK(lang.adjustFontSize(10) == 18, "1920x1080: 10pt -> 18pt");
 
-	TheWritableGlobalData->m_xResolution = 2560;
-	TheWritableGlobalData->m_yResolution = 1440;
-	CHECK(lang.adjustFontSize(10) == 24, "2560x1440: 10pt -> 24pt");
+		TheWritableGlobalData->m_xResolution = 2560;
+		TheWritableGlobalData->m_yResolution = 1440;
+		CHECK(lang.adjustFontSize(10) == 24, "2560x1440: 10pt -> 24pt");
 
-	TheWritableGlobalData->m_xResolution = 3840;
-	TheWritableGlobalData->m_yResolution = 2160;
-	CHECK(lang.adjustFontSize(10) == 36, "3840x2160: 10pt -> 36pt (no 2.0x cap)");
+		TheWritableGlobalData->m_xResolution = 3840;
+		TheWritableGlobalData->m_yResolution = 2160;
+		CHECK(lang.adjustFontSize(10) == 36, "3840x2160: 10pt -> 36pt (no 2.0x cap)");
 
-	// Ultrawide 3440x1440 matches 2560x1440 vertical scaling (no horizontal distortion)
-	TheWritableGlobalData->m_xResolution = 3440;
-	TheWritableGlobalData->m_yResolution = 1440;
-	CHECK(lang.adjustFontSize(10) == 24, "3440x1440 ultrawide: 10pt -> 24pt");
+		// Ultrawide 3440x1440 matches 2560x1440 vertical scaling (no horizontal distortion)
+		TheWritableGlobalData->m_xResolution = 3440;
+		TheWritableGlobalData->m_yResolution = 1440;
+		CHECK(lang.adjustFontSize(10) == 24, "3440x1440 ultrawide: 10pt -> 24pt");
 
-	// Explicit UI scale multiplier
-	TheWritableGlobalData->m_xResolution = 1920;
-	TheWritableGlobalData->m_yResolution = 1080;
-	TheWritableGlobalData->m_uiScale = 1.25f;
-	CHECK(lang.adjustFontSize(10) == 22, "1920x1080 with 1.25x UI scale: 10pt -> 22pt");
-	TheWritableGlobalData->m_uiScale = 0.0f;
-	std::printf("  [OK] GlobalLanguage::adjustFontSize scales cleanly (600p->10, 1080p->18, 1440p->24, 4K->36)\n");
+		// Explicit UI scale multiplier
+		TheWritableGlobalData->m_xResolution = 1920;
+		TheWritableGlobalData->m_yResolution = 1080;
+		TheWritableGlobalData->m_uiScale = 1.25f;
+		CHECK(lang.adjustFontSize(10) == 22, "1920x1080 with 1.25x UI scale: 10pt -> 22pt");
+		TheWritableGlobalData->m_uiScale = 0.0f;
+		std::printf("  [OK] GlobalLanguage::adjustFontSize scales cleanly (600p->10, 1080p->18, 1440p->24, 4K->36)\n");
+	}
 
 	// -------------------------------------------------------------------------
 	// 4. 4K FreeType glyph rasterization & high-DPI atlas allocation (up to 2048)
@@ -190,27 +192,29 @@ int main()
 	      "WW3D::Set_Render_Device(3840x2160) succeeded in headless mode");
 	Render2DClass::Set_Screen_Resolution(RectClass(0, 0, 3840, 2160));
 
-	FontCharsClass *font4K = W3DNEW FontCharsClass();
-	font4K->Initialize_GDI_Font("Arial", 36, false);
-	CHECK(font4K->Get_Char_Height() >= 36, "36pt FreeType font has CharHeight >= 36px");
+	{
+		FontCharsClass *font4K = W3DNEW FontCharsClass();
+		font4K->Initialize_GDI_Font("Arial", 36, false);
+		CHECK(font4K->Get_Char_Height() >= 36, "36pt FreeType font has CharHeight >= 36px");
 
-	Render2DSentenceClass sentence;
-	sentence.Set_Font(font4K);
-	const WCHAR *sample4KText =
-		L"Command & Conquer: Generals Zero Hour - Native 4K UHD Typography Atlas Test 0123456789 "
-		L"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz";
-	Vector2 extents = sentence.Get_Text_Extents(sample4KText);
-	CHECK(extents.X > 500.0f && extents.Y >= 36.0f, "4K 36pt text extents are crisp and non-zero");
+		Render2DSentenceClass sentence;
+		sentence.Set_Font(font4K);
+		const WCHAR *sample4KText =
+			L"Command & Conquer: Generals Zero Hour - Native 4K UHD Typography Atlas Test 0123456789 "
+			L"ABCDEFGHIJKLMNOPQRSTUVWXYZ abcdefghijklmnopqrstuvwxyz";
+		Vector2 extents = sentence.Get_Text_Extents(sample4KText);
+		CHECK(extents.X > 500.0f && extents.Y >= 36.0f, "4K 36pt text extents are crisp and non-zero");
 
-	sentence.Build_Sentence(sample4KText, NULL, NULL);
-	const int atlasSize = sentence.Get_Current_Texture_Size();
-	CHECK(atlasSize >= 512 && atlasSize <= 2048,
-	      "4K sentence allocates a large HiDPI glyph atlas page (512..2048)");
-	sentence.Draw_Sentence(0xFFFFFFFF);
-	sentence.Reset();
-	REF_PTR_RELEASE(font4K);
-	std::printf("  [OK] 4K 36pt FreeType font rasterized cleanly into %dx%d glyph atlas\n",
-	            atlasSize, atlasSize);
+		sentence.Build_Sentence(sample4KText, NULL, NULL);
+		const int atlasSize = sentence.Get_Current_Texture_Size();
+		CHECK(atlasSize >= 512 && atlasSize <= 2048,
+		      "4K sentence allocates a large HiDPI glyph atlas page (512..2048)");
+		sentence.Draw_Sentence(0xFFFFFFFF);
+		sentence.Reset();
+		REF_PTR_RELEASE(font4K);
+		std::printf("  [OK] 4K 36pt FreeType font rasterized cleanly into %dx%d glyph atlas\n",
+		            atlasSize, atlasSize);
+	}
 
 	// -------------------------------------------------------------------------
 	// 5. OptionPreferences defaults, persistence & reload in isolated /tmp

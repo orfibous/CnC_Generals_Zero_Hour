@@ -154,7 +154,9 @@ if(BUILD_TESTING)
     add_executable(${prefix}_test_gameclient tests/test_gameclient.cpp)
     target_link_libraries(${prefix}_test_gameclient PRIVATE
         ${prefix}_gameengine_client ${prefix}_gameengine_common)
-    target_link_options(${prefix}_test_gameclient PRIVATE -Wl,--gc-sections)
+    target_link_options(${prefix}_test_gameclient PRIVATE
+        -Wl,--gc-sections
+        $<$<AND:$<CXX_COMPILER_ID:Clang>,$<NOT:$<CONFIG:Debug>>>:-Wl,--strip-debug>)
     add_test(NAME ${prefix}_test_gameclient COMMAND ${prefix}_test_gameclient)
     set_tests_properties(${prefix}_test_gameclient PROPERTIES TIMEOUT 30)
 endif()

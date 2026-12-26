@@ -81,7 +81,9 @@ if(BUILD_TESTING)
     add_executable(${prefix}_test_network tests/test_network.cpp)
     target_link_libraries(${prefix}_test_network PRIVATE
         ${prefix}_gameengine_network ${prefix}_gameengine_common)
-    target_link_options(${prefix}_test_network PRIVATE -Wl,--gc-sections)
+    target_link_options(${prefix}_test_network PRIVATE
+        -Wl,--gc-sections
+        $<$<AND:$<CXX_COMPILER_ID:Clang>,$<NOT:$<CONFIG:Debug>>>:-Wl,--strip-debug>)
     add_test(NAME ${prefix}_test_network COMMAND ${prefix}_test_network)
     set_tests_properties(${prefix}_test_network PROPERTIES TIMEOUT 30)
 endif()

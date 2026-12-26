@@ -31,7 +31,9 @@ if(BUILD_TESTING)
         ${prefix}_linux_fs
         ${prefix}_gameengine_common
     )
-    target_link_options(${prefix}_test_linux_fs PRIVATE -Wl,--gc-sections)
+    target_link_options(${prefix}_test_linux_fs PRIVATE
+        -Wl,--gc-sections
+        $<$<AND:$<CXX_COMPILER_ID:Clang>,$<NOT:$<CONFIG:Debug>>>:-Wl,--strip-debug>)
     target_compile_options(${prefix}_test_linux_fs PRIVATE
         -Wall
         -Wextra

@@ -126,10 +126,16 @@ void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData
 			m_data->m_numCharsAllocated >= numCharsNeeded)
 	{
 		// no buffer manhandling is needed (it's already large enough, and unique to us)
+		// Use memmove because strToCopy / strToCat may alias inside m_data->peek() (e.g. trim()).
 		if (strToCopy)
-			strcpy(m_data->peek(), strToCopy);
+			memmove(m_data->peek(), strToCopy, strlen(strToCopy) + 1);
 		if (strToCat)
-			strcat(m_data->peek(), strToCat);
+		{
+			char* dst = m_data->peek();
+			size_t dstLen = strlen(dst);
+			size_t catLen = strlen(strToCat);
+			memmove(dst + dstLen, strToCat, catLen + 1);
+		}
 		return;
 	}
 

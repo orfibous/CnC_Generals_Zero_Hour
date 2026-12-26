@@ -1009,7 +1009,7 @@ GlobalData::GlobalData()
 	Char buffer[ _MAX_PATH ];
 	CRC exeCRC;
 	GetModuleFileName( NULL, buffer, sizeof( buffer ) );
-	File *fp = TheFileSystem->openFile(buffer, File::READ | File::BINARY);
+	File *fp = TheFileSystem ? TheFileSystem->openFile(buffer, File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;
@@ -1026,7 +1026,7 @@ GlobalData::GlobalData()
 		exeCRC.computeCRC( &version, sizeof(UnsignedInt) );
 	}
 	// Add in MP scripts to the EXE CRC, since the game will go out of sync if they change
-	fp = TheFileSystem->openFile("Data\\Scripts\\SkirmishScripts.scb", File::READ | File::BINARY);
+	fp = TheFileSystem ? TheFileSystem->openFile("Data\\Scripts\\SkirmishScripts.scb", File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;
@@ -1037,7 +1037,7 @@ GlobalData::GlobalData()
 		fp->close();
 		fp = NULL;
 	}
-	fp = TheFileSystem->openFile("Data\\Scripts\\MultiplayerScripts.scb", File::READ | File::BINARY);
+	fp = TheFileSystem ? TheFileSystem->openFile("Data\\Scripts\\MultiplayerScripts.scb", File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;

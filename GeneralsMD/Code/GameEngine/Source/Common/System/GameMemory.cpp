@@ -1112,12 +1112,14 @@ Bool MemoryPoolSingleBlock::debugCheckUnderrun()
 	USE_PERF_TIMER(MemoryPoolDebugging)
 
 #ifdef MEMORYPOOL_BOUNDINGWALL
-	Int *p = (Int*)(((char*)getUserDataNoDbg()) - WALLSIZE);
-	for (Int i = 0; i < WALLCOUNT; i++, p++)
+	char *p = ((char*)getUserDataNoDbg()) - WALLSIZE;
+	for (Int i = 0; i < WALLCOUNT; i++, p += sizeof(Int))
 	{
-		if (*p != m_wallPattern+i)
+		Int val;
+		memcpy(&val, p, sizeof(Int));
+		if (val != m_wallPattern+i)
 		{
-			DEBUG_CRASH(("memory underrun for block \"%s\" (expected %08x, got %08x)\n",m_debugLiteralTagString,m_wallPattern+i,*p));
+			DEBUG_CRASH(("memory underrun for block \"%s\" (expected %08x, got %08x)\n",m_debugLiteralTagString,m_wallPattern+i,val));
 			return true;
 		}
 	}
@@ -1137,12 +1139,14 @@ Bool MemoryPoolSingleBlock::debugCheckOverrun()
 	USE_PERF_TIMER(MemoryPoolDebugging)
 
 #ifdef MEMORYPOOL_BOUNDINGWALL
-	Int *p = (Int*)(((char*)getUserDataNoDbg()) + m_logicalSize);
-	for (Int i = 0; i < WALLCOUNT; i++, p++)
+	char *p = ((char*)getUserDataNoDbg()) + m_logicalSize;
+	for (Int i = 0; i < WALLCOUNT; i++, p += sizeof(Int))
 	{
-		if (*p != m_wallPattern-i)
+		Int val;
+		memcpy(&val, p, sizeof(Int));
+		if (val != m_wallPattern-i)
 		{
-			DEBUG_CRASH(("memory overrun for block \"%s\" (expected %08x, got %08x)\n",m_debugLiteralTagString,m_wallPattern+i,*p));
+			DEBUG_CRASH(("memory overrun for block \"%s\" (expected %08x, got %08x)\n",m_debugLiteralTagString,m_wallPattern-i,val));
 			return true;
 		}
 	}
@@ -1158,16 +1162,22 @@ Bool MemoryPoolSingleBlock::debugCheckOverrun()
 */
 void MemoryPoolSingleBlock::debugFillInWalls()
 {
-	Int *p;
+	char *p;
 	Int i;
 
-	p = (Int*)(((char*)getUserDataNoDbg()) - WALLSIZE);
-	for (i = 0; i < WALLCOUNT; i++)
-		*p++ = m_wallPattern+i;
+	p = ((char*)getUserDataNoDbg()) - WALLSIZE;
+	for (i = 0; i < WALLCOUNT; i++, p += sizeof(Int))
+	{
+		Int val = m_wallPattern+i;
+		memcpy(p, &val, sizeof(Int));
+	}
 
-	p = (Int*)(((char*)getUserDataNoDbg()) + m_logicalSize);
-	for (i = 0; i < WALLCOUNT; i++)
-		*p++ = m_wallPattern-i;
+	p = ((char*)getUserDataNoDbg()) + m_logicalSize;
+	for (i = 0; i < WALLCOUNT; i++, p += sizeof(Int))
+	{
+		Int val = m_wallPattern-i;
+		memcpy(p, &val, sizeof(Int));
+	}
 
 	#ifdef MEMORYPOOL_INTENSE_VERIFY
 	debugVerifyBlock();
@@ -3266,6 +3276,7 @@ void MemoryPoolFactory::debugMemoryReport(Int flags, Int startCheckpoint, Int en
 	these definitions of new/delete) ahead of all others. (We do debug checking
 	to ensure that's the case)
 */
+#ifdef _MSC_VER
 #if defined(_DEBUG)
 	#pragma comment(lib, "GameEngineDebug")
 #elif defined(_INTERNAL)
@@ -3276,6 +3287,7 @@ void MemoryPoolFactory::debugMemoryReport(Int flags, Int startCheckpoint, Int en
 
 #ifdef MEMORYPOOL_OVERRIDE_MALLOC
 	#pragma comment(linker, "/force:multiple")
+#endif
 #endif
 
 static int theLinkTester = 0;
