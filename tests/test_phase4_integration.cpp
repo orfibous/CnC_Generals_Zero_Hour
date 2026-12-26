@@ -50,11 +50,7 @@ ProjectedShadowManager *TheProjectedShadowManager = NULL;
 extern const StaticNameKey TheKey_InitialCameraPosition;
 const StaticNameKey TheKey_InitialCameraPosition( "InitialCameraPosition" );
 void addIcon( const Coord3D *, Real, Int, RGBColor ) {}
-void INI::parseOnlineChatColorDefinition( INI * ) {}
 bool DX8Wrapper_PreserveFPU = false;
-Bool isThreadHosting( void ) { return FALSE; }
-Int getQR2HostingStatus( void ) { return 0; }
-Bool SetUnsignedIntInRegistry( std::string, std::string, UnsignedInt ) { return FALSE; }
 
 namespace {
 

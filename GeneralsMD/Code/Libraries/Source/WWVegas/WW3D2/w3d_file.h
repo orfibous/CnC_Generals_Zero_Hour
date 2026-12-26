@@ -2241,5 +2241,17 @@ struct W3dShdSubMeshHeaderStruct
 */
 #include "w3d_obsolete.h"
 
+#ifdef __cplusplus
+static_assert(sizeof(W3dChunkHeader) == 8, "W3dChunkHeader must be 8 bytes on disk");
+static_assert(sizeof(W3dVectorStruct) == 12, "W3dVectorStruct must be 12 bytes on disk");
+static_assert(sizeof(W3dTexCoordStruct) == 8, "W3dTexCoordStruct must be 8 bytes on disk");
+static_assert(sizeof(W3dMaterialInfoStruct) == 16, "W3dMaterialInfoStruct must be 16 bytes on disk");
+static_assert(sizeof(W3dShaderStruct) == 16, "W3dShaderStruct must be 16 bytes on disk");
+static_assert(sizeof(W3dTriStruct) == 32, "W3dTriStruct must be 32 bytes on disk");
+static_assert(sizeof(W3dMeshHeader3Struct) == 116, "W3dMeshHeader3Struct must be 116 bytes on disk");
+static_assert(sizeof(W3dPivotStruct) == 60, "W3dPivotStruct must be 60 bytes on disk");
+static_assert(sizeof(W3dAnimHeaderStruct) == 44, "W3dAnimHeaderStruct must be 44 bytes on disk");
+static_assert(sizeof(W3dHLodHeaderStruct) == 40, "W3dHLodHeaderStruct must be 40 bytes on disk");
+#endif
 
 #endif // W3D_FILE_H

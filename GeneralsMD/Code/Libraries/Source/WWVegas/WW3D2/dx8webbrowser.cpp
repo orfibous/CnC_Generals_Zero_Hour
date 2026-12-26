@@ -36,6 +36,47 @@
 
 #if ENABLE_EMBEDDED_BROWSER
 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+
+HWND DX8WebBrowser::hWnd = 0;
+
+bool DX8WebBrowser::Initialize(const char*, const char*, const char*, const char*)
+{
+	return false;
+}
+
+void DX8WebBrowser::Shutdown()
+{
+	hWnd = 0;
+}
+
+void DX8WebBrowser::Update(void)
+{
+}
+
+void DX8WebBrowser::Render(int)
+{
+}
+
+void DX8WebBrowser::CreateBrowser(const char*, const char*, int, int, int, int, int, LONG, LPDISPATCH)
+{
+}
+
+void DX8WebBrowser::DestroyBrowser(const char*)
+{
+}
+
+bool DX8WebBrowser::Is_Browser_Open(const char*)
+{
+	return false;
+}
+
+void DX8WebBrowser::Navigate(const char*, const char*)
+{
+}
+
+#else
+
 // Import the Browser Type Library
 // BGC, the path for the dll file is pretty odd, no?
 //      I'll leave it like this till I can figure out a
@@ -239,4 +280,5 @@ void	DX8WebBrowser::Navigate(const char* browsername, const char* url)
 	pBrowser->Navigate(_bstr_t(browsername),_bstr_t(url));
 }
 
+#endif // Linux / Win32
 #endif

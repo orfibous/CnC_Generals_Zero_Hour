@@ -743,7 +743,7 @@ WWINLINE void DX8Wrapper::Set_Vertex_Shader_Constant(int reg, const void* data, 
 	// may be incorrect if shaders are created and destroyed dynamically
 	if (memcmp(data, &Vertex_Shader_Constants[reg],memsize)==0) return;
 
-	memcpy(&Vertex_Shader_Constants[reg],data,memsize);
+	memcpy((void*)&Vertex_Shader_Constants[reg],data,memsize);
 	DX8CALL(SetVertexShaderConstant(reg,data,count));
 }
 
@@ -754,7 +754,7 @@ WWINLINE void DX8Wrapper::Set_Pixel_Shader_Constant(int reg, const void* data, i
 	// may be incorrect if shaders are created and destroyed dynamically
 	if (memcmp(data, &Pixel_Shader_Constants[reg],memsize)==0) return;
 
-	memcpy(&Pixel_Shader_Constants[reg],data,memsize);
+	memcpy((void*)&Pixel_Shader_Constants[reg],data,memsize);
 	DX8CALL(SetPixelShaderConstant(reg,data,count));
 }
 // shader system updates KJM ^
@@ -882,7 +882,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Render_State(D3DRENDERSTATETYPE state, unsigne
 		Get_DX8_Render_State_Value_Name(value_name,state,value);
 		SNAPSHOT_SAY(("DX8 - SetRenderState(state: %s, value: %s)\n",
 			Get_DX8_Render_State_Name(state),
-			value_name));
+			value_name.Peek_Buffer()));
 	}
 #endif
 
@@ -912,7 +912,7 @@ WWINLINE void DX8Wrapper::Set_DX8_Texture_Stage_State(unsigned stage, D3DTEXTURE
 		SNAPSHOT_SAY(("DX8 - SetTextureStageState(stage: %d, state: %s, value: %s)\n",
 			stage,
 			Get_DX8_Texture_Stage_State_Name(state),
-			value_name));
+			value_name.Peek_Buffer()));
 	}
 #endif
 
@@ -1004,6 +1004,7 @@ WWINLINE unsigned int DX8Wrapper::Convert_Color(const Vector4& color)
 
 WWINLINE unsigned int DX8Wrapper::Convert_Color(const Vector3& color,float alpha)
 {
+#if defined(_MSC_VER) && defined(_M_IX86)
 	const float scale = 255.0;
 	unsigned int col;
 
@@ -1070,6 +1071,13 @@ not_changed:
 		mov	col,eax
 	}
 	return col;
+#else
+	unsigned int r = static_cast<unsigned int>(color.X * 255.0f) & 0xFFu;
+	unsigned int g = static_cast<unsigned int>(color.Y * 255.0f) & 0xFFu;
+	unsigned int b = static_cast<unsigned int>(color.Z * 255.0f) & 0xFFu;
+	unsigned int a = static_cast<unsigned int>(alpha * 255.0f) & 0xFFu;
+	return (a << 24) | (r << 16) | (g << 8) | b;
+#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -1080,6 +1088,7 @@ not_changed:
 
 WWINLINE void DX8Wrapper::Clamp_Color(Vector4& color)
 {
+#if defined(_MSC_VER) && defined(_M_IX86)
 	if (!CPUDetectClass::Has_CMOV_Instruction()) {
 		for (int i=0;i<4;++i) {
 			float f=(color[i]<0.0f) ? 0.0f : color[i];
@@ -1130,6 +1139,12 @@ WWINLINE void DX8Wrapper::Clamp_Color(Vector4& color)
 		cmovnb edi,edx
 		mov dword ptr[esi+12],edi
 	}
+#else
+	for (int i = 0; i < 4; ++i) {
+		float f = (color[i] < 0.0f) ? 0.0f : color[i];
+		color[i] = (f > 1.0f) ? 1.0f : f;
+	}
+#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -1204,7 +1219,7 @@ WWINLINE void DX8Wrapper::Set_Shader(const ShaderClass& shader)
 #ifdef MESH_RENDER_SNAPSHOT_ENABLED
 	StringClass str;
 #endif
-	SNAPSHOT_SAY(("DX8Wrapper::Set_Shader(%s)\n",shader.Get_Description(str)));
+	SNAPSHOT_SAY(("DX8Wrapper::Set_Shader(%s)\n",shader.Get_Description(str).Peek_Buffer()));
 }
 
 WWINLINE void DX8Wrapper::Set_Projection_Transform_With_Z_Bias(const Matrix4x4& matrix, float znear, float zfar)

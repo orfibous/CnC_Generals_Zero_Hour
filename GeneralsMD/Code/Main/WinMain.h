@@ -34,6 +34,7 @@
 #define __WINMAIN_H_
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
+#ifdef _WIN32
 #include <windows.h>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -43,6 +44,13 @@
 extern HINSTANCE ApplicationHInstance;  ///< our application instance
 extern HWND ApplicationHWnd;  ///< our application window handle
 extern Win32Mouse *TheWin32Mouse;  ///< global for win32 mouse only!
+#else
+#include "Platform/PlatformCompat.h"
+
+// EXTERNAL ///////////////////////////////////////////////////////////////////
+extern HINSTANCE ApplicationHInstance;  ///< our application instance
+extern HWND ApplicationHWnd;  ///< our application window handle
+#endif
 
 #endif  // end __WINMAIN_H_
 

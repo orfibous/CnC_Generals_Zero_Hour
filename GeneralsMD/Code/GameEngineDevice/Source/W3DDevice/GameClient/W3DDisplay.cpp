@@ -35,8 +35,10 @@ static void drawFramerateBar(void);
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 #include <stdlib.h>
+#ifdef _WIN32
 #include <windows.h>
 #include <io.h>
+#endif
 #include <time.h>
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
@@ -400,7 +402,9 @@ W3DDisplay::W3DDisplay()
 	m_3DScene = NULL;
 	m_2DScene = NULL;
 	m_3DInterfaceScene = NULL;
-	m_averageFPS = TheGlobalData->m_framesPerSecondLimit;
+	m_averageFPS = TheGlobalData ? TheGlobalData->m_framesPerSecondLimit : 30.0f;
+	m_benchmarkDisplayString = NULL;
+	m_nativeDebugDisplay = NULL;
 #if defined(_DEBUG) || defined(_INTERNAL)
 	m_timerAtCumuFPSStart = 0;
 #endif
@@ -428,8 +432,17 @@ W3DDisplay::~W3DDisplay()
 	delete m_debugDisplay;
 
 	// delete the display strings
-	for (int i = 0; i < DisplayStringCount; i++)
-		TheDisplayStringManager->freeDisplayString(m_displayStrings[i]);
+	if (TheDisplayStringManager)
+	{
+		for (int i = 0; i < DisplayStringCount; i++)
+		{
+			if (m_displayStrings[i])
+			{
+				TheDisplayStringManager->freeDisplayString(m_displayStrings[i]);
+				m_displayStrings[i] = NULL;
+			}
+		}
+	}
 
 	// delete 2D renderer
 	if( m_2DRender )
@@ -458,9 +471,14 @@ W3DDisplay::~W3DDisplay()
 	// shutdown
 	Debug_Statistics::Shutdown_Statistics();
 	W3DShaderManager::shutdown();
-	m_assetManager->Free_Assets();
-	delete m_assetManager;
-	WW3D::Shutdown();
+	if (m_assetManager)
+	{
+		m_assetManager->Free_Assets();
+		delete m_assetManager;
+		m_assetManager = NULL;
+	}
+	if (WW3D::Is_Initted())
+		WW3D::Shutdown();
 	WWMath::Shutdown();
 	DX8WebBrowser::Shutdown();
 	delete TheW3DFileSystem;
@@ -557,6 +575,7 @@ void Reset_D3D_Device(bool active)
 		{	
 			//switch back to desired mode when user alt-tabs back into game
 			WW3D::Set_Render_Device( WW3D::Get_Render_Device(),TheDisplay->getWidth(),TheDisplay->getHeight(),TheDisplay->getBitDepth(),TheDisplay->getWindowed(),true, true);
+#ifdef _WIN32
 			OSVERSIONINFO	osvi;
 			osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
 			if (GetVersionEx(&osvi))
@@ -567,6 +586,7 @@ void Reset_D3D_Device(bool active)
 						WW3D::_Invalidate_Textures();
 				}
 			}
+#endif
 		}
 		else
 		{
@@ -1461,7 +1481,7 @@ void W3DDisplay::gatherDebugStats( void )
 
 			unibuffer.concat( L"\nModelStates: " );
 			ModelConditionFlags mcFlags = draw->getModelConditionFlags();
-			const numEntriesPerLine = 4;
+			const int numEntriesPerLine = 4;
 			int lineCount = 0;
 
 			for( int i = 0; i < MODELCONDITION_COUNT; i++ )
@@ -1557,7 +1577,7 @@ void W3DDisplay::drawCurrentDebugDisplay( void )
 		if ( m_debugDisplay && m_debugDisplayCallback )
 		{
 			m_debugDisplay->reset();
-			m_debugDisplayCallback( m_debugDisplay, m_debugDisplayUserData );
+			m_debugDisplayCallback( m_debugDisplay, m_debugDisplayUserData, NULL );
 		}
 	}
 }  // end drawCurrentDebugDisplay
@@ -1666,10 +1686,12 @@ void W3DDisplay::draw( void )
 	//USE_PERF_TIMER(W3DDisplay_draw)
 	static UnsignedInt syncTime = 0;
 
+#ifdef _WIN32
 	extern HWND ApplicationHWnd;
 	if (ApplicationHWnd && ::IsIconic(ApplicationHWnd)) {
 		return;
 	}
+#endif
 
 
 	updateAverageFPS();
@@ -2919,6 +2941,34 @@ void W3DDisplay::setShroudLevel( Int x, Int y, CellShroudStatus setting )
 ///Utility function to dump data into a .BMP file
 static void CreateBMPFile(LPTSTR pszFile, char *image, Int width, Int height)
 { 
+#ifndef _WIN32
+	if (!pszFile || !image || width <= 0 || height <= 0)
+		return;
+	FILE *fp = fopen(pszFile, "wb");
+	if (!fp)
+		return;
+	uint32_t imageSize = static_cast<uint32_t>(width) * static_cast<uint32_t>(height) * 3;
+	uint8_t fileHdr[14] = {};
+	uint8_t infoHdr[40] = {};
+	uint32_t fileSize = 54 + imageSize;
+	fileHdr[0] = 'B'; fileHdr[1] = 'M';
+	memcpy(fileHdr + 2, &fileSize, 4);
+	uint32_t offBits = 54;
+	memcpy(fileHdr + 10, &offBits, 4);
+	uint32_t biSize = 40;
+	int32_t biW = width, biH = height;
+	uint16_t biPlanes = 1, biBitCount = 24;
+	memcpy(infoHdr + 0, &biSize, 4);
+	memcpy(infoHdr + 4, &biW, 4);
+	memcpy(infoHdr + 8, &biH, 4);
+	memcpy(infoHdr + 12, &biPlanes, 2);
+	memcpy(infoHdr + 14, &biBitCount, 2);
+	memcpy(infoHdr + 20, &imageSize, 4);
+	fwrite(fileHdr, 1, sizeof(fileHdr), fp);
+	fwrite(infoHdr, 1, sizeof(infoHdr), fp);
+	fwrite(image, 1, imageSize, fp);
+	fclose(fp);
+#else
      HANDLE hf;                 // file handle 
     BITMAPFILEHEADER hdr;       // bitmap file-header 
     PBITMAPINFOHEADER pbih;     // bitmap info-header 
@@ -2988,6 +3038,7 @@ static void CreateBMPFile(LPTSTR pszFile, char *image, Int width, Int height)
 
     // Free memory. 
 	LocalFree( (HLOCAL) pbmi);
+#endif
 }
 
 ///Save Screen Capture to a file
@@ -3019,6 +3070,7 @@ void W3DDisplay::takeScreenShot(void)
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	POINT point;
 
 	GetClientRect(ApplicationHWnd,&bounds);
@@ -3028,6 +3080,12 @@ void W3DDisplay::takeScreenShot(void)
 	point.x=bounds.right; point.y=bounds.bottom;
 	ClientToScreen(ApplicationHWnd, &point);
 	bounds.right=point.x; bounds.bottom=point.y;
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = static_cast<LONG>(desc.Width);
+	bounds.bottom = static_cast<LONG>(desc.Height);
+#endif
  
 	D3DLOCKED_RECT lrect;
 
@@ -3147,7 +3205,7 @@ void dumpMeshAssets(MeshClass *mesh)
 					{
 						if ((texture=model->Peek_Texture(i,pass,stage)) != NULL)
 						{
-							fprintf(AssetDumpFile,"\t%s\n",texture->Get_Texture_Name());
+							fprintf(AssetDumpFile,"\t%s\n",texture->Get_Texture_Name().Peek_Buffer());
 						}
 					}
 				}
@@ -3155,7 +3213,7 @@ void dumpMeshAssets(MeshClass *mesh)
 				{
 					if ((texture=model->Peek_Single_Texture(pass,stage)) != NULL)
 					{
-						fprintf(AssetDumpFile,"\t%s\n",texture->Get_Texture_Name());
+						fprintf(AssetDumpFile,"\t%s\n",texture->Get_Texture_Name().Peek_Buffer());
 					}
 				}
 			}

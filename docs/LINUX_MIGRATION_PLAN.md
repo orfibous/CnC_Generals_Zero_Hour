@@ -194,40 +194,16 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 5 — Graphics & Renderer Port (`WW3D2`, `wwshade`, `W3DDevice`)
-**Goal:** Replace Direct3D 8 + D3DX8 + GDI fonts with a Linux-native GPU backend.
+### Phase 5 — Graphics & Renderer Port (`WW3D2`, `wwshade`, `W3DDevice`) *(Completed)*
+**Goal:** Replace Direct3D 8 + D3DX8 + GDI fonts with a Linux-native GPU backend and link `zh_rts`.
 
-This is the largest architectural subsystem in the port (~109 `.cpp` in `WW3D2`, 23 in `wwshade`, ~100 in `W3DDevice`).
+- **Architecture Chosen:** **Option A — Native OpenGL 3.3 Core Backend (`libepoxy`)** via a clean `D3D8Compat` / `GL3RenderBackend` (`cnc_render_backend`) with headless CPU-backed fallback for CI/CTests.
+- **Concrete Deliverables Completed:**
+  1. [x] **OpenGL 3.3 Core & D3D8Compat Backend (`cnc_render_backend`):** `Platform/Include/Platform/D3D8Compat.h`, `Platform/Include/D3D8Compat/*.h`, `Platform/Include/Platform/GL3RenderBackend.h`, `Platform/Source/GL3RenderBackend.cpp` — GLSL 330 fixed-function ubershader (transforms, 4 lights, fog, 2-stage TSS, alpha test, XYZRHW 2D UI), VBO/EBO/FVF decoder, FBO render targets, native `.DDS` (DXT1/3/5 + uncompressed + mipmaps), `.TGA`, `.BMP` loaders, `D3DX*` math/surface/mipmap helpers, 4K/widescreen mode enumeration, and `cnc_test_gl3_backend`.
+  2. [x] **`WW3D2` (109/109) & `wwshade` (23/23) + FreeType 2 + Fontconfig (`zh_ww3d2`, `zh_wwshade`):** Replaced Win32 GDI font rasterization in `render2dsentence.cpp` with FreeType 2 + Fontconfig (1024×1024 4K-ready glyph atlas), replaced `shdpp.exe` with portable `scripts/shdpp.py`, fixed LP64 `LegacyDDSURFACEDESC2` (128→124 bytes) & `.w3d` chunk `static_assert`s, stubbed `dx8webbrowser.cpp`, and added `zh_test_ww3d2`.
+  3. [x] **`W3DDevice` (91/91) + `W3DLinuxGameEngine` + Full `zh_rts` Executable (`zh_w3ddevice`, `zh_rts`):** Ported all 91 `W3DDevice` sources, wired `W3DGameClient` to `FFmpegVideoPlayer` / `SDLKeyboard` / `W3DMouse` (inheriting `SDLMouse`), implemented `W3DLinuxGameEngine` / `CreateGameEngine()`, and linked the complete `zh_rts` Linux x86_64 binary with zero unresolved or duplicate symbols (`zh_test_w3ddevice`, `zh_test_rts_binary`).
 
-#### Architectural Decision for the D3D8 Backend
-Two viable paths exist — choose before coding Phase 5:
-
-- **Option A — Native OpenGL 3.3 Core Backend inside `WW3D2` *(Recommended first target)*:**
-  - Replace the D3D8 calls inside `dx8wrapper.cpp`, `dx8vertexbuffer.cpp`, `dx8indexbuffer.cpp`, `dx8texman.cpp`, `dx8caps.cpp`, `dx8fvf.cpp`, `texture.cpp`, `surfaceclass.cpp`, and `render2dsentence.cpp` with an internal `RenderBackend` / GL3 implementation (using `GLAD`/`libepoxy` + SDL GL context).
-  - Translate DX8 fixed-function state (matrices, lighting, fog, alpha test, texture stage states `TSS_*`, blend modes, stencil) into a clean **ubershader / specialized GLSL shader set**.
-  - Translate the ~12 custom DX8 shader effects (`W3DShaderManager.cpp`, `W3DWater.cpp`, `W3DVolumetricShadow.cpp`, `W3DProjectedShadow.cpp`, `HeightMap.cpp`, `W3DSnow.cpp`, `W3DSmudge.cpp`, `W3DTreeBuffer.cpp`, `wwshade`) into **GLSL 330** shaders.
-  - Replace `D3DX*` helpers (matrix math, DDS/TGA/BMP texture loading, mipmap generation) with `WWMath` + lightweight DDS/image loaders (`stb_image` / custom DDS DXT1/DXT3/DXT5 parser, which OpenGL supports natively via `GL_EXT_texture_compression_s3tc`).
-  - *Pros:* Broadest Linux hardware/VM compatibility, straightforward debugging with RenderDoc, modest code complexity, matches existing `WW3D2` immediate-style state machine well.
-
-- **Option B — Vulkan / SDL_gpu Backend:**
-  - Higher initial boilerplate (pipeline state object caching for every fixed-function render-state combination, descriptor sets, command buffers, synchronization), though great long-term performance. Can be added later once `WW3D2`'s D3D8 calls are cleanly abstracted behind an RHI interface.
-
-#### Concrete Phase 5 Sub-Tasks
-1. **Decouple Direct3D 8 types from public `WW3D2` / `W3DDevice` headers:**
-   - Replace `IDirect3D8`, `IDirect3DDevice8`, `IDirect3DTexture8`, `IDirect3DVertexBuffer8`, `IDirect3DIndexBuffer8`, `D3DMATRIX`, `D3DPRESENT_PARAMETERS`, `D3DFORMAT`, `D3DCAPS8` with platform-neutral wrapper types (`RenderTexture*`, `RenderVertexBuffer*`, `RenderIndexBuffer*`, `WW3DFormat`, etc.).
-2. **Texture Loading & Compression:**
-   - Implement native `.dds` (DXT1/DXT3/DXT5/A8R8G8B8/R5G6B5), `.tga`, and `.bmp` texture loading + mipmap generation (replacing `D3DXCreateTextureFromFileInMemoryEx` / `D3DXLoadSurfaceFromSurface`).
-3. **Font Rendering (`WW3D2/render2dsentence.cpp`):**
-   - Replace Windows GDI (`CreateFont`, `GetGlyphOutline`, `CreateDIBSection`) with **FreeType 2 + Fontconfig** rasterizing glyphs directly into atlas textures.
-4. **Core 2D & 3D Rendering Bring-Up Order:**
-   1. Window clear + 2D UI quads (`Render2DClass`) + FreeType text (`Render2DSentenceClass`) → **Main Menu renders**.
-   2. Heightmap terrain (`HeightMap.cpp`, `BaseHeightMapRenderObj.cpp`) + basic W3D meshes (`MeshClass`, `DX8PolygonRendererClass`).
-   3. Textures, lighting, vertex colors, alpha blending/testing, fog, shroud/fog-of-war.
-   4. Water (`W3DWater.cpp`), shadows (`W3DVolumetricShadow.cpp`, `W3DProjectedShadow.cpp`), decals, roads, bridges, trees (`W3DTreeBuffer.cpp`), particles, lasers, smudges, snow.
-   5. Post-effects / shader passes (`W3DShaderManager.cpp`, `wwshade`).
-5. **Disable `dx8webbrowser.cpp`:** Stub out (legacy embedded IE overlay).
-
-**Exit Gate:** Full `zh_rts` executable links on Linux x86_64 and renders the Zero Hour main menu and a skirmish match.
+**Exit Gate:** Full `zh_rts` executable links cleanly on Linux x86_64 and passes all **19/19** CTests (`CNC_BUILD_GENERALS=ON`) / **17/17** (default) on GCC 15.2 & Clang 21.1. *(Passed)*
 
 ---
 

@@ -1,0 +1,4 @@
+// Forwarding shim for D3DX8 compatibility on Linux.
+// SPDX-License-Identifier: GPL-3.0-only
+#pragma once
+#include "Platform/D3D8Compat.h"

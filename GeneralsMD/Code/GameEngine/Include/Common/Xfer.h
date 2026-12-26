@@ -35,19 +35,7 @@
 #define __XFER_H_
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "Common/STLTypedefs.h"
-#include "Common/ModelState.h"
-#include "Common/Science.h"
-#include "Common/Upgrade.h"
-
-// FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
-class Snapshot;
-typedef Int Color;
-enum ObjectID : int;
-enum DrawableID : int;
-enum KindOfType : int;
-enum ScienceType : int;
-class Matrix3D;
+#include "Lib/BaseType.h"
 
 // ------------------------------------------------------------------------------------------------
 typedef UnsignedByte XferVersion;
@@ -92,6 +80,20 @@ enum XferStatus
 
 	NUM_XFER_STATUS  // please keep this last
 };
+
+#include "Common/STLTypedefs.h"
+#include "Common/BitFlags.h"
+#include "Common/Science.h"
+#include "Common/Upgrade.h"
+
+// FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
+class Snapshot;
+typedef Int Color;
+enum ObjectID : int;
+enum DrawableID : int;
+enum KindOfType : int;
+enum ScienceType : int;
+class Matrix3D;
 
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
@@ -185,6 +187,8 @@ protected:
 	AsciiString m_identifier;				///< the string identifier
 			
 };
+
+#include "Common/ModelState.h"
 
 #endif // __XFER_H_
 

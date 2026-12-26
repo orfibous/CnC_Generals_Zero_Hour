@@ -47,8 +47,10 @@
 #include "definition.h"
 #include "definitionmgr.h"
 #include "definitionclassids.h"
+#ifdef _WIN32
 #include "WWAudio.h"
 #include "AudibleSound.h"
+#endif
 #include "htree.h"
 #include "hanim.h"
 #include "soundlibrarybridge.h"
@@ -141,7 +143,7 @@ Build_List_From_String
 			// Parse the string and pull out its entries.
 			//
 			count = 0;
-			for (entry = buffer;
+			for (const char *entry = buffer;
 				  (entry != NULL) && (entry[1] != 0);
 				  entry = ::strstr (entry, delimiter))
 			{
@@ -157,7 +159,7 @@ Build_List_From_String
 				// Copy this entry into its own string
 				//
 				StringClass entry_string = entry;
-				char *delim_start = ::strstr (entry_string, delimiter);				
+				char *delim_start = ::strstr (entry_string.Peek_Buffer(), delimiter);				
 				if (delim_start != NULL) {
 					delim_start[0] = 0;
 				}

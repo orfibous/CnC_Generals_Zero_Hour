@@ -143,7 +143,11 @@ struct LegacyDDSURFACEDESC2 {
 	};
 	unsigned AlphaBitDepth;
 	unsigned Reserved;
+#ifdef _WIN32
 	void* Surface;
+#else
+	unsigned Surface; // 32-bit placeholder matching Win32 on-disk DDSURFACEDESC2 (124 bytes)
+#endif
 	union
 	{
 		LegacyDDCOLORKEY CKDestOverlay;
@@ -156,6 +160,10 @@ struct LegacyDDSURFACEDESC2 {
 	LegacyDDSCAPS2 Caps;
 	unsigned TextureStage;
 };
+
+#ifdef __cplusplus
+static_assert(sizeof(LegacyDDSURFACEDESC2) == 124, "LegacyDDSURFACEDESC2 must be 124 bytes on disk");
+#endif
 
 
 enum DDSType

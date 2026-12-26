@@ -66,7 +66,7 @@ static class MouseThreadClass : public ThreadClass
 {
 
 public:
-	MouseThreadClass::MouseThreadClass() : ThreadClass() {}
+	MouseThreadClass() : ThreadClass() {}
 
 	void Thread_Function();
 
@@ -108,6 +108,11 @@ W3DMouse::W3DMouse( void )
 
 	m_camera = NULL;
 	m_drawing = FALSE;
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	m_directionFrame = 0;
+#endif
+	for (Int k = 0; k < MAX_2D_CURSOR_ANIM_FRAMES; k++)
+		m_currentD3DSurface[k] = NULL;
 
 }  // end Win32Mouse
 
@@ -118,7 +123,11 @@ W3DMouse::~W3DMouse( void )
 	if (m_pDev)
 	{
 		m_pDev->ShowCursor(FALSE);	//kill DX8 cursor
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+		SDLMouse::setCursor(ARROW);
+#else
 		Win32Mouse::setCursor(ARROW); //enable default windows cursor
+#endif
 	}
 
 	freeD3DAssets();
@@ -228,15 +237,18 @@ void W3DMouse::initD3DAssets(void)
 	WW3DAssetManager *am=WW3DAssetManager::Get_Instance();
 
 	//Check if texture assets already loaded
-	if (m_currentRedrawMode == RM_DX8 && cursorTextures[1] == NULL && am)
+	if (m_currentRedrawMode == RM_DX8 && cursorTextures[1][0] == NULL && am)
 	{
 		for (Int i=0; i<NUM_MOUSE_CURSORS; i++)
 		{	
 			for (Int j=0; j < MAX_2D_CURSOR_ANIM_FRAMES; j++)
 			{
 				cursorTextures[i][j]=NULL;//am->Get_Texture(m_cursorInfo[i].textureName.str());
-				m_currentD3DSurface[i]=NULL;
 			}
+		}
+		for (Int j=0; j < MAX_2D_CURSOR_ANIM_FRAMES; j++)
+		{
+			m_currentD3DSurface[j]=NULL;
 		}
 	}
 }
@@ -248,7 +260,7 @@ void W3DMouse::freeD3DAssets(void)
 		REF_PTR_RELEASE(m_currentD3DSurface[i]);
 
 	//free textures.
-	for (i=0; i<NUM_MOUSE_CURSORS; i++)
+	for (Int i=0; i<NUM_MOUSE_CURSORS; i++)
 	{
 		for (Int j=0; j<MAX_2D_CURSOR_ANIM_FRAMES; j++)
 			REF_PTR_RELEASE(cursorTextures[i][j]);
@@ -334,7 +346,11 @@ void W3DMouse::init( void )
 {
 
 	//check if system already initialized and texture assets loaded.
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	SDLMouse::init();
+#else
 	Win32Mouse::init();
+#endif
 	setCursor(ARROW);	//set default starting cursor image
 
 	WWASSERT(!thread.Is_Running());
@@ -354,7 +370,11 @@ void W3DMouse::reset( void )
 {
 
 	// extend
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	SDLMouse::reset();
+#else
 	Win32Mouse::reset();
+#endif
 
 }  // end reset
 
@@ -374,7 +394,11 @@ void W3DMouse::setCursor( MouseCursor cursor )
 		m_currentPolygonCursor=NONE;
 		setCursorDirection(cursor);
 		if (m_drawing)	//only allow cursor to change when drawing the cursor (once per frame) to fix flickering.
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+			SDLMouse::setCursor(cursor);
+#else
 			Win32Mouse::setCursor(cursor);
+#endif
 		m_currentCursor = cursor;
 		return;
 	}
@@ -389,7 +413,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	//make sure Windows didn't reset our cursor
 	if (m_currentRedrawMode == RM_DX8)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 
 		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 		Bool doImageChange=FALSE;
@@ -425,7 +451,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	}
 	else if (m_currentRedrawMode == RM_POLYGON)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 		m_currentD3DCursor=NONE;
 		m_currentW3DCursor=NONE;
 		m_currentPolygonCursor = cursor;
@@ -433,7 +461,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	}
 	else if (m_currentRedrawMode == RM_W3D)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 		m_currentD3DCursor=NONE;
 		m_currentPolygonCursor=NONE;
 		if (cursor != m_currentW3DCursor)
@@ -493,11 +523,15 @@ void W3DMouse::draw(void)
 
 			if (TheDisplay && !TheDisplay->getWindowed())
 			{	//if we're full-screen, need to manually move cursor image
+#ifdef _WIN32
 				POINT ptCursor;
 
 				GetCursorPos( &ptCursor );
 				ScreenToClient( ApplicationHWnd, &ptCursor );
 				m_pDev->SetCursorPosition( ptCursor.x, ptCursor.y, D3DCURSOR_IMMEDIATE_UPDATE);
+#else
+				m_pDev->SetCursorPosition( m_currMouse.pos.x, m_currMouse.pos.y, D3DCURSOR_IMMEDIATE_UPDATE);
+#endif
 			}
 			//Check if animated cursor and new frame
 			if (m_currentFrames > 1)

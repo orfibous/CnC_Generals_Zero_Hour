@@ -63,8 +63,11 @@ typedef int32_t LONG;
 typedef uint32_t ULONG;
 typedef uint32_t UINT;
 typedef int32_t BOOL;
+typedef float FLOAT;
 typedef const char *LPCSTR;
+typedef const char *LPCTSTR;
 typedef char *LPSTR;
+typedef char *LPTSTR;
 typedef const wchar_t *LPCWSTR;
 typedef wchar_t *LPWSTR;
 typedef void *LPVOID;
@@ -84,8 +87,28 @@ typedef union { struct { DWORD LowPart; LONG HighPart; }; int64_t QuadPart; } LA
 typedef union { struct { DWORD LowPart; DWORD HighPart; }; uint64_t QuadPart; } ULARGE_INTEGER;
 typedef struct { LONG x, y; } POINT;
 typedef struct { LONG left, top, right, bottom; } RECT;
+#ifndef TRUE
+#define TRUE 1
+#endif
+#ifndef FALSE
+#define FALSE 0
+#endif
+#ifndef _MAX_FNAME
+#define _MAX_FNAME 256
+#endif
+#ifndef _MAX_EXT
+#define _MAX_EXT 256
+#endif
+#ifndef _MAX_DIR
+#define _MAX_DIR 256
+#endif
+#ifndef _MAX_DRIVE
+#define _MAX_DRIVE 3
+#endif
 #define _MAX_PATH MAX_PATH
 #include <fcntl.h>
+#include <math.h>
+#define _finite isfinite
 #define _close close
 #define _open open
 #define _read read
@@ -135,6 +158,72 @@ static inline int _wcsnicmp(const wchar_t *a, const wchar_t *b, size_t n) { retu
 static inline int _vsnwprintf(wchar_t *buf, size_t n, const wchar_t *fmt, va_list args) { return vswprintf(buf, n, fmt, args); }
 static inline int _wtoi(const wchar_t *s) { return s ? (int)wcstol(s, NULL, 10) : 0; }
 static inline int iswascii(unsigned int c) { return c <= 0x7fu; }
+
+static inline char *lstrcpy(char *dst, const char *src) { return strcpy(dst, src); }
+static inline char *lstrcat(char *dst, const char *src) { return strcat(dst, src); }
+static inline char *lstrcpyn(char *dst, const char *src, int maxlen) {
+    if (maxlen <= 0) return dst;
+    strncpy(dst, src, (size_t)(maxlen - 1));
+    dst[maxlen - 1] = '\0';
+    return dst;
+}
+static inline int lstrlen(const char *s) { return s ? (int)strlen(s) : 0; }
+static inline int lstrcmp(const char *a, const char *b) { return strcmp(a, b); }
+static inline int lstrcmpi(const char *a, const char *b) { return strcasecmp(a, b); }
+static inline void OutputDebugString(LPCSTR s) { if (s) fputs(s, stderr); }
+
+static inline void _splitpath(const char *path, char *drive, char *dir, char *fname, char *ext)
+{
+    if (drive) drive[0] = '\0';
+    if (dir) dir[0] = '\0';
+    if (fname) fname[0] = '\0';
+    if (ext) ext[0] = '\0';
+    if (!path) return;
+
+    const char *p = path;
+    if (p[0] && p[1] == ':') {
+        if (drive) {
+            drive[0] = p[0];
+            drive[1] = ':';
+            drive[2] = '\0';
+        }
+        p += 2;
+    }
+
+    const char *last_sep = NULL;
+    for (const char *c = p; *c; ++c) {
+        if (*c == '/' || *c == '\\') {
+            last_sep = c;
+        }
+    }
+
+    const char *base = last_sep ? (last_sep + 1) : p;
+    if (dir && last_sep) {
+        size_t dlen = (size_t)(last_sep - p + 1);
+        if (dlen >= _MAX_DIR) dlen = _MAX_DIR - 1;
+        memcpy(dir, p, dlen);
+        dir[dlen] = '\0';
+    }
+
+    const char *dot = strrchr(base, '.');
+    if (dot && dot != base) {
+        if (fname) {
+            size_t flen = (size_t)(dot - base);
+            if (flen >= _MAX_FNAME) flen = _MAX_FNAME - 1;
+            memcpy(fname, base, flen);
+            fname[flen] = '\0';
+        }
+        if (ext) {
+            strncpy(ext, dot, _MAX_EXT - 1);
+            ext[_MAX_EXT - 1] = '\0';
+        }
+    } else {
+        if (fname) {
+            strncpy(fname, base, _MAX_FNAME - 1);
+            fname[_MAX_FNAME - 1] = '\0';
+        }
+    }
+}
 
 static inline int stricmp(const char *left, const char *right)
 {

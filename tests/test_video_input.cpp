@@ -41,7 +41,6 @@ ProjectedShadowManager *TheProjectedShadowManager = NULL;
 extern const StaticNameKey TheKey_InitialCameraPosition;
 const StaticNameKey TheKey_InitialCameraPosition( "InitialCameraPosition" );
 void addIcon( const Coord3D *, Real, Int, RGBColor ) {}
-void INI::parseOnlineChatColorDefinition( INI * ) {}
 
 // Bounded memory pools for standalone test executable
 void userMemoryManagerGetDmaParms( Int *count, const PoolInitRec **parms )

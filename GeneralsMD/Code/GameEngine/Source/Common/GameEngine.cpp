@@ -213,11 +213,15 @@ GameEngine::~GameEngine()
 //	delete TheShell;
 //	TheShell = NULL;
 
-	TheGameResultsQueue->endThreads();
+	if (TheGameResultsQueue)
+		TheGameResultsQueue->endThreads();
 
-	TheSubsystemList->shutdownAll();
-	delete TheSubsystemList;
-	TheSubsystemList = NULL;
+	if (TheSubsystemList)
+	{
+		TheSubsystemList->shutdownAll();
+		delete TheSubsystemList;
+		TheSubsystemList = NULL;
+	}
 
 	delete TheNetwork;
 	TheNetwork = NULL;

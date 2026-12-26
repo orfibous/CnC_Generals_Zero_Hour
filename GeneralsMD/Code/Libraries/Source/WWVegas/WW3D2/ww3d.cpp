@@ -283,8 +283,10 @@ WW3DErrorType WW3D::Init(void *hwnd, char *defaultpal, bool lite)
 	WWDEBUG_SAY(("Allocate Debug Resources\n"));
 	Allocate_Debug_Resources();
 
+#ifdef _WIN32
  	MMRESULT r=timeBeginPeriod(1);
 	WWASSERT(r==TIMERR_NOERROR);
+#endif
 
 	/*
 	** Initialize the dazzle system
@@ -340,9 +342,11 @@ WW3DErrorType WW3D::Shutdown(void)
 	}
 #endif //WW3D_DX8
 
+#ifdef _WIN32
 	//restore the previous timer resolution
 	MMRESULT r=timeEndPeriod(1);
 	WWASSERT(r==TIMERR_NOERROR);
+#endif
 	/*
 	** Free memory in predictive LOD optimizer
 	*/
@@ -1352,7 +1356,14 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = (LONG)desc.Width;
+	bounds.bottom = (LONG)desc.Height;
+#endif
 
 	D3DLOCKED_RECT lrect;
 
@@ -1406,33 +1417,60 @@ void WW3D::Make_Screen_Shot( const char * filename_base , const float gamma, con
 		break;
 		case BMP:
 			{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#pragma pack(push, 1)
+				struct {
+					WORD bfType;
+					DWORD bfSize;
+					WORD bfReserved1;
+					WORD bfReserved2;
+					DWORD bfOffBits;
+				} fileheader;
+				struct {
+					DWORD biSize;
+					LONG biWidth;
+					LONG biHeight;
+					WORD biPlanes;
+					WORD biBitCount;
+					DWORD biCompression;
+					DWORD biSizeImage;
+					LONG biXPelsPerMeter;
+					LONG biYPelsPerMeter;
+					DWORD biClrUsed;
+					DWORD biClrImportant;
+				} header;
+#pragma pack(pop)
+				const DWORD BI_RGB_VAL = 0;
+#else
 				BITMAPFILEHEADER fileheader;
 				BITMAPINFOHEADER header;
-				memset(&header, 0, sizeof(BITMAPINFOHEADER));
-				header.biSize = sizeof(BITMAPINFOHEADER);
+				const DWORD BI_RGB_VAL = BI_RGB;
+#endif
+				memset(&header, 0, sizeof(header));
+				header.biSize = sizeof(header);
 				header.biWidth = width;
 				header.biHeight = height;
 				header.biPlanes = 1;
 				header.biBitCount = 24;
-				header.biCompression = BI_RGB;
+				header.biCompression = BI_RGB_VAL;
 				header.biXPelsPerMeter = 0xB12;
 				header.biYPelsPerMeter = 0xB12;
 				int len = ((width * 24 +31) & ~31) /8;
     
-				memset(&fileheader, 0, sizeof(BITMAPFILEHEADER));
+				memset(&fileheader, 0, sizeof(fileheader));
 				fileheader.bfType = 19778; // BM
-				fileheader.bfOffBits = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER);
-				fileheader.bfSize = sizeof(BITMAPFILEHEADER) + sizeof(BITMAPINFOHEADER) + 3 * len * height * sizeof(char);
+				fileheader.bfOffBits = sizeof(fileheader) + sizeof(header);
+				fileheader.bfSize = sizeof(fileheader) + sizeof(header) + 3 * len * height * sizeof(char);
 
 				FileClass *file = _TheWritingFileFactory->Get_File( filename );
 				if ( file ) {
 					file->Create();
 					file->Open(FileClass::WRITE);
 					int num;
-					num = file->Write(&fileheader, sizeof(BITMAPFILEHEADER));
-					WWASSERT(num == sizeof(BITMAPFILEHEADER));
-					num = file->Write(&header, sizeof(BITMAPINFOHEADER));
-					WWASSERT(num == sizeof(BITMAPINFOHEADER));
+					num = file->Write(&fileheader, sizeof(fileheader));
+					WWASSERT(num == (int)sizeof(fileheader));
+					num = file->Write(&header, sizeof(header));
+					WWASSERT(num == (int)sizeof(header));
 					char *temp = new char [3 * len];
 					memset(temp, 0, 3 * len * sizeof(char));
 					// invert image, pad and swap R and B
@@ -1481,7 +1519,14 @@ void WW3D::Start_Movie_Capture( const char * filename_base, float frame_rate )
 	IsCapturing = true;
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = (LONG)desc.Width;
+	bounds.bottom = (LONG)desc.Height;
+#endif
 	int height=bounds.bottom-bounds.top;
 	int width=bounds.right-bounds.left;
 	int depth=24;
@@ -1687,7 +1732,14 @@ void WW3D::Update_Movie_Capture( void )
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = (LONG)desc.Width;
+	bounds.bottom = (LONG)desc.Height;
+#endif
 
 	D3DLOCKED_RECT lrect;
 

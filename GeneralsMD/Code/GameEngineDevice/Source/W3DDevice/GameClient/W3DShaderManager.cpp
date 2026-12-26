@@ -73,7 +73,9 @@
 #include "d3dx8tex.h"
 #include "dx8caps.h"
 #include "Common/GameLOD.h"
+#ifdef _WIN32
 #include "benchmark.h"
+#endif
 
 #ifdef _INTERNAL
 // for occasional debugging...
@@ -2700,7 +2702,7 @@ void W3DShaderManager::shutdown(void)
 		}
 	}
 
-	for (i=0; i < FT_MAX; i++)
+	for (Int i=0; i < FT_MAX; i++)
 	{	
 		if (W3DFilters[i])
 		{
@@ -2904,7 +2906,7 @@ IDirect3DTexture8 *W3DShaderManager::getRenderTexture(void)
 	return m_renderTexture;
 }
 
-enum GraphicsVenderID
+enum GraphicsVenderID : int
 {
 	DC_NVIDIA_VENDOR_ID	= 0x10DE,
 	DC_3DFX_VENDOR_ID	= 0x121A,
@@ -3017,7 +3019,7 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 	try
 	{
 		File *file = NULL;
-		HRESULT hr;
+		HRESULT hr = E_FAIL;
 
 		file = TheFileSystem->openFile(strFilePath, File::READ | File::BINARY);
 		if (file == NULL)
@@ -3030,7 +3032,11 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 		TheFileSystem->getFileInfo(AsciiString(strFilePath), &fileInfo);
 		DWORD dwFileSize = fileInfo.sizeLow;
 
+#ifdef _WIN32
 		const DWORD* pShader = (DWORD*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, dwFileSize);
+#else
+		const DWORD* pShader = (DWORD*)calloc(1, dwFileSize > 0 ? dwFileSize : 1);
+#endif
 		if (!pShader)
 		{
 			OutputDebugString( "Failed to allocate memory to load shader\n " );
@@ -3051,7 +3057,11 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 			hr = DX8Wrapper::_Get_D3D_Device8()->CreatePixelShader(pShader, pHandle);
 		}
 
+#ifdef _WIN32
 		HeapFree(GetProcessHeap(), 0, (void*)pShader);
+#else
+		free((void*)pShader);
+#endif
 
 		if (FAILED(hr))
 		{
@@ -3113,7 +3123,14 @@ Bool W3DShaderManager::testMinimumRequirements(ChipsetType *videoChipType, CpuTy
 
 	if (intBenchIndex && floatBenchIndex && memBenchIndex)
 	{
+#ifdef _WIN32
 		RunBenchmark(0, NULL, floatBenchIndex, intBenchIndex, memBenchIndex);
+#else
+		// BYTEmark is stripped; report modern Linux x86_64 high-tier scores.
+		*floatBenchIndex = 100.0f;
+		*intBenchIndex = 100.0f;
+		*memBenchIndex = 100.0f;
+#endif
 	}
 
 	return TRUE;

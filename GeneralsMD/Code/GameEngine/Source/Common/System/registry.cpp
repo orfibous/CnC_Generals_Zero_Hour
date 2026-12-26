@@ -223,3 +223,35 @@ UnsignedInt GetRegistryMapPackVersion(void)
 	GetUnsignedIntFromRegistry("", "MapPackVersion", val);
 	return val;
 }
+
+#ifndef _WIN32
+// WWDownload/Registry.h std::string overloads used by OptionsMenu / Skirmish / ScoreScreen
+bool GetStringFromRegistry(std::string path, std::string key, std::string& val) {
+    AsciiString result;
+    if (!GetStringFromRegistry(AsciiString(path.c_str()), AsciiString(key.c_str()), result))
+        return false;
+    val = result.str();
+    return true;
+}
+bool GetUnsignedIntFromRegistry(std::string path, std::string key, unsigned int& val) {
+    UnsignedInt result = 0;
+    if (!GetUnsignedIntFromRegistry(AsciiString(path.c_str()), AsciiString(key.c_str()), result))
+        return false;
+    val = static_cast<unsigned int>(result);
+    return true;
+}
+bool SetStringInRegistry(std::string path, std::string key, std::string val) {
+    RegistryClass registry(registryPath(AsciiString(path.c_str())).str(), false);
+    if (!registry.Is_Valid()) return false;
+    registry.Set_String(key.c_str(), val.c_str());
+    return true;
+}
+bool SetUnsignedIntInRegistry(std::string path, std::string key, unsigned int val) {
+    RegistryClass registry(registryPath(AsciiString(path.c_str())).str(), false);
+    if (!registry.Is_Valid()) return false;
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%u", val);
+    registry.Set_String(key.c_str(), buf);
+    return true;
+}
+#endif

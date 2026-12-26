@@ -53,6 +53,7 @@
 #include <SDL2/SDL.h>
 #endif
 
+#ifndef CNC_LINUX_MAIN_ENTRY_ONLY
 namespace {
 
 // Mirrors GENERALS_GUID from WinMain.cpp
@@ -452,6 +453,7 @@ void ServiceLinuxOS( void )
 		TheLinuxMainRuntime->serviceLinuxOS();
 	}
 }
+#endif // !CNC_LINUX_MAIN_ENTRY_ONLY
 
 #ifndef CNC_LINUX_MAIN_NO_ENTRY
 
@@ -460,6 +462,8 @@ const Char *g_strFile = "Data/Generals.str";
 const Char *g_csfFile = "Data/%s/Generals.csf";
 static char s_appPrefix[] = "";
 char *gAppPrefix = s_appPrefix;
+HWND ApplicationHWnd = NULL;
+HINSTANCE ApplicationHInstance = NULL;
 
 static CriticalSection s_critSecUnicode;
 static CriticalSection s_critSecDma;
@@ -537,6 +541,17 @@ int LinuxMainRuntime::runGameMain( int argc, char *argv[] )
 
 int main( int argc, char *argv[] )
 {
+	for ( int i = 1; i < argc; ++i )
+	{
+		if ( argv[ i ] != NULL &&
+		     ( std::strcmp( argv[ i ], "--version" ) == 0 ||
+		       std::strcmp( argv[ i ], "-version" ) == 0 ) )
+		{
+			std::printf( "Command & Conquer: Generals - Zero Hour v1.04 (Linux Native x86_64, OpenGL 3.3 Core)\n" );
+			return 0;
+		}
+	}
+
 	LinuxMainRuntime runtime;
 	return runtime.runGameMain( argc, argv );
 }

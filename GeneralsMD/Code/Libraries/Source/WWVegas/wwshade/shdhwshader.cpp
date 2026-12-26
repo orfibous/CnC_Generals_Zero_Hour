@@ -119,6 +119,7 @@ void ShdHWShader::Preprocess_And_Assemble_Shader_From_File
 	char temp_file[_MAX_PATH];
 
 
+#ifdef _WIN32
    GetTempPath(_MAX_PATH, temp_path);
 	GetTempFileName(temp_path,"shd",1,temp_file);
 
@@ -130,6 +131,11 @@ void ShdHWShader::Preprocess_And_Assemble_Shader_From_File
 		file_name, 
 		temp_file
 	);
+#else
+	(void)temp_path;
+	_snprintf(temp_file, sizeof(temp_file), "/tmp/cnc_shd_tmp.txt");
+	_snprintf(shell_command, sizeof(shell_command), "cp %s %s", file_name, temp_file);
+#endif
 
 	LPD3DXBUFFER* errors=NULL;
 

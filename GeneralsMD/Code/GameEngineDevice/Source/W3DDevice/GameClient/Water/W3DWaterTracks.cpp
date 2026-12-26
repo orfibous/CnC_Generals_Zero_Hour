@@ -80,7 +80,7 @@ WaterTracksRenderSystem *TheWaterTracksRenderSystem=NULL;	///< singleton for tra
 
 static Bool pauseWaves=FALSE;
 
-enum waveType
+enum waveType : int
 {
 	WaveTypeFirst,
 	WaveTypePond=WaveTypeFirst,
@@ -853,7 +853,7 @@ void WaterTracksRenderSystem::update()
 }
 
 
-void TestWaterUpdate(void);
+static void TestWaterUpdate(void);
 void setFPMode( void );
 
 //=============================================================================
@@ -1104,6 +1104,9 @@ extern HWND ApplicationHWnd;
 //Have to make it so seamless merge of segments at final position.
 static void TestWaterUpdate(void)
 {
+#ifndef _WIN32
+	return;
+#else
 	static Int doInit=1;
 	static WaterTracksObj *track=NULL,*track2=NULL;
 	static Int trackEditMode=0;
@@ -1325,4 +1328,5 @@ static void TestWaterUpdate(void)
 //			OutputDebugString (buffer);
 		}
 	}
+#endif
 }

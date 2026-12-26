@@ -65,7 +65,7 @@ public:
 	uint16 *		Buffer;
 };
 
-enum { CHAR_BUFFER_LEN		= 32768 };
+enum { CHAR_BUFFER_LEN		= 65536 };
 
 class FontCharsBuffer : public W3DMPO
 {
@@ -125,16 +125,21 @@ private:
 	int									PixelOverlap;
 	int									PointSize;
 	StringClass							GDIFontName;
+#ifdef _WIN32
 	HFONT									OldGDIFont;
 	HBITMAP								OldGDIBitmap;
 	HBITMAP								GDIBitmap;	
 	HFONT									GDIFont;
 	uint8 *								GDIBitmapBits;
 	HDC									MemDC;
+#else
+	void *								FTLibrary;
+	void *								FTFace;
+#endif
 	FontCharsClassCharDataStruct *					ASCIICharArray[256];
 	FontCharsClassCharDataStruct **					UnicodeCharArray;
-	uint16								FirstUnicodeChar;
-	uint16								LastUnicodeChar;
+	uint32								FirstUnicodeChar;
+	uint32								LastUnicodeChar;
 	bool									IsBold;
 };
 

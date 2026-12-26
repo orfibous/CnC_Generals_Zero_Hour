@@ -788,4 +788,8 @@ void GPConnectCallback( GPConnection *, GPConnectResponseArg *, void * ) {}
 void GameSpyUpdateBuddyOverlay( void ) {}
 Bool IsGameSpyBuddy( GPProfile ) { return FALSE; }
 
+int isThreadHosting = 0;
+extern "C" int getQR2HostingStatus( void ) { return 0; }
+void INI::parseOnlineChatColorDefinition( INI * ) {}
+
 #endif // !CNC_ENABLE_GAMESPY

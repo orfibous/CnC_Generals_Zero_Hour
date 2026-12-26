@@ -28,7 +28,13 @@
 #include "RAWFILE.H"
 #include "mixfile.h"
 #include "wwprofile.h"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <dirent.h>
+#include <sys/stat.h>
+#include <unistd.h>
+#endif
 
 static DLListClass<ThumbnailManagerClass> ThumbnailManagerList;
 static ThumbnailManagerClass* GlobalThumbnailManager;
@@ -167,7 +173,7 @@ ThumbnailClass::ThumbnailClass(ThumbnailManagerClass* manager, const StringClass
 		unsigned src_bpp=0;
 		Get_WW3D_Format(src_format,src_bpp,targa);
 		if (src_format==WW3D_FORMAT_UNKNOWN) {
-			WWDEBUG_SAY(("Unknown texture format for %s\n",filename));
+			WWDEBUG_SAY(("Unknown texture format for %s\n",filename.Peek_Buffer()));
 			return;
 		}
 
@@ -685,6 +691,7 @@ void ThumbnailManagerClass::Update_Thumbnail_File(const char* mix_file_name,bool
 
 	if (display_message_box && !message_box_displayed) {
 		message_box_displayed=true;
+#ifdef _WIN32
 		::MessageBox(NULL,
 			"Some or all texture thumbnails need to be updated.\n"
 			"This will take a while. The update will only be done once\n"
@@ -692,6 +699,9 @@ void ThumbnailManagerClass::Update_Thumbnail_File(const char* mix_file_name,bool
 			"updated.",
 			"Updating texture thumbnails",
 			MB_OK);
+#else
+		WWDEBUG_SAY(("Updating texture thumbnails...\n"));
+#endif
 	}
 
 	// we don't currently have a thumbnail file (either we just deleted it or it never existed, we don't care)
@@ -717,6 +727,7 @@ void ThumbnailManagerClass::Pre_Init(bool display_message_box)
 	// Collect all mix file names
 	DynamicVectorClass<StringClass> mix_names;
 
+#ifdef _WIN32
 	char cur_dir[256];
 	GetCurrentDirectory(sizeof(cur_dir),cur_dir);
 	StringClass new_dir(cur_dir,true);
@@ -737,6 +748,30 @@ void ThumbnailManagerClass::Pre_Init(bool display_message_box)
 		}
 	}
 	SetCurrentDirectory(cur_dir);
+#else
+	char cur_dir[512];
+	if (getcwd(cur_dir, sizeof(cur_dir)) != NULL) {
+		StringClass data_dir(cur_dir, true);
+		data_dir += "/Data";
+		DIR *dir = opendir(data_dir.Peek_Buffer());
+		if (dir != NULL) {
+			while (struct dirent *ent = readdir(dir)) {
+				const char *name = ent->d_name;
+				size_t len = strlen(name);
+				if (len > 4 && stricmp(name + len - 4, ".mix") == 0) {
+					StringClass full_path = data_dir;
+					full_path += "/";
+					full_path += name;
+					struct stat st;
+					if (stat(full_path.Peek_Buffer(), &st) == 0 && !S_ISDIR(st.st_mode)) {
+						mix_names.Add(name);
+					}
+				}
+			}
+			closedir(dir);
+		}
+	}
+#endif
 
 	// First generate thumbnails for always.dat
 	Update_Thumbnail_File("always.dat",display_message_box);
