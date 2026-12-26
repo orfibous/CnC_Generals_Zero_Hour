@@ -31,7 +31,11 @@
 #ifndef __PEERTHREAD_H__
 #define __PEERTHREAD_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/Peer/Peer.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 #include "GameNetwork/NetworkDefs.h"
 
 enum SerialAuthResult

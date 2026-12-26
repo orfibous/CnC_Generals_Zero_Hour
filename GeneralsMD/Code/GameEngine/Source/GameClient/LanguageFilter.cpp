@@ -58,14 +58,17 @@ void LanguageFilter::init() {
 		return;
 	}
 
-	wchar_t word[128];
-	while (readWord(file1, word)) {
-		Int wordLen = wcslen(word);
+	UnsignedShort rawWord[128];
+	while (readWord(file1, rawWord)) {
+		WideChar word[128];
+		Int wordLen = 0;
+		while (wordLen < 127 && rawWord[wordLen] != 0) {
+			word[wordLen] = static_cast<WideChar>(static_cast<UnsignedShort>(rawWord[wordLen] ^ LANGUAGE_XOR_KEY));
+			++wordLen;
+		}
+		word[wordLen] = 0;
 		if (wordLen == 0) {
 			continue;
-		}
-		for (Int i = 0; i < wordLen; ++i) {
-			word[i] = word[i] ^ LANGUAGE_XOR_KEY;
 		}
 		UnicodeString uniword(word);
 		unHaxor(uniword);
@@ -173,21 +176,23 @@ Bool LanguageFilter::readWord(File *file1, UnsignedShort *buf) {
 	}
 	buf[index] = c;
 
-	while (buf[index] != L' ') {
+	while (buf[index] != L' ' && index < 126) {
 		++index;
 		val = file1->read(&c, sizeof(UnsignedShort));
 		if ((val == -1) || (val == 0)) {
-			c = WEOF;
+			buf[index] = 0;
+			retval = FALSE;
+			break;
 		}
 
-		if ((c == WEOF) || (c == L' ')) {
+		if (c == L' ') {
 			buf[index] = 0;
-			if (c == WEOF) {
-				retval = FALSE;
-			}
 			break;
 		}
 		buf[index] = c;
+	}
+	if (index >= 126) {
+		buf[127] = 0;
 	}
 	return retval;
 }

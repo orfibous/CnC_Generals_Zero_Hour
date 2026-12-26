@@ -117,20 +117,20 @@ static AsciiString obfuscate( AsciiString in )
 {
 	char *buf = NEW char[in.getLength() + 1];
 	strcpy(buf, in.str());
-	static const char *xor = "1337Munkee";
+	static const char *xorKey = "1337Munkee";
 	char *c = buf;
-	const char *c2 = xor;
+	const char *c2 = xorKey;
 	while (*c)
 	{
 		if (!*c2)
-			c2 = xor;
+			c2 = xorKey;
 		if (*c != *c2)
 			*c = *c++ ^ *c2++;
 		else
 			c++, c2++;
 	}
 	AsciiString out = buf;
-	delete buf;
+	delete[] buf;
 	return out;
 }
 
@@ -589,7 +589,7 @@ void WOLLoginMenuInit( WindowLayout *layout, void *userData )
 #endif // ALLOW_NON_PROFILED_LOGIN
 		// Read login names from registry...
 		GadgetComboBoxReset(comboBoxEmail);
-		GadgetTextEntrySetText(textEntryPassword, UnicodeString.TheEmptyString);
+		GadgetTextEntrySetText(textEntryPassword, UnicodeString::TheEmptyString);
 
 		// look for cached nicks to add
 		AsciiString lastName;
@@ -965,6 +965,7 @@ static Bool isAgeOkay(AsciiString &month, AsciiString &day, AsciiString year)
 	day.format("%02.2d",dayInt);
 
 	// test the year first
+#ifdef _WIN32
 	#define DATE_BUFFER_SIZE 256
 	char dateBuffer[ DATE_BUFFER_SIZE ];
 	GetDateFormat( LOCALE_SYSTEM_DEFAULT,
@@ -997,6 +998,28 @@ static Bool isAgeOkay(AsciiString &month, AsciiString &day, AsciiString year)
 	userVal = atoi(day.str());
 	if(sysVal - userVal< 0)
 		return FALSE;
+#else
+	SYSTEMTIME st;
+	GetLocalTime(&st);
+	Int sysVal = st.wYear;
+	Int userVal = atoi(year.str());
+	if(sysVal - userVal >= 14)
+		return TRUE;
+	else if( sysVal - userVal <= 12)
+		return FALSE;
+
+	sysVal = st.wMonth;
+	userVal = atoi(month.str());
+	if(sysVal - userVal > 0)
+		return TRUE;
+	else if(sysVal - userVal < 0)
+		return FALSE;
+
+	sysVal = st.wDay;
+	userVal = atoi(day.str());
+	if(sysVal - userVal < 0)
+		return FALSE;
+#endif
 //	day.format("%02.2d",userVal);
 	return TRUE;
 }

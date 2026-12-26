@@ -30,6 +30,8 @@
 #ifndef _FEBDISPATCH_H__
 #define _FEBDISPATCH_H__
 
+#ifdef _WIN32
+
 #include <atlbase.h>
 extern CComModule _Module;
 #include <atlcom.h>
@@ -102,5 +104,7 @@ public:
 private:
 	ITypeInfo *m_ptinfo;
 };
+
+#endif // _WIN32
 
 #endif

@@ -83,10 +83,20 @@ public:
 #ifndef _WIN32
 class WebBrowser : public SubsystemInterface {
 public:
-    WebBrowserURL *makeNewURL(AsciiString);
-    WebBrowserURL *findURL(AsciiString);
-    virtual Bool createBrowserWindow(char*,GameWindow*) { return false; }
-    virtual void closeBrowserWindow(GameWindow*) {}
+	WebBrowser();
+	virtual ~WebBrowser();
+
+	void init( void );
+	void reset( void );
+	void update( void );
+
+	WebBrowserURL *makeNewURL( AsciiString tag );
+	WebBrowserURL *findURL( AsciiString tag );
+	virtual Bool createBrowserWindow( char *tag, GameWindow *win ) { (void)tag; (void)win; return false; }
+	virtual void closeBrowserWindow( GameWindow *win ) { (void)win; }
+
+protected:
+	WebBrowserURL *m_urlList;
 };
 extern WebBrowser *TheWebBrowser;
 #else

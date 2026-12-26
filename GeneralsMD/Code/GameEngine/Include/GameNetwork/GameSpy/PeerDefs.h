@@ -31,12 +31,11 @@
 #ifndef __PEERDEFS_H__
 #define __PEERDEFS_H__
 
-#ifdef _WIN32
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/Peer/Peer.h"
 #include "GameSpy/GP/GP.h"
 #else
-typedef int GPProfile;
-typedef int GPEnum;
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
 #endif
 
 #include "GameClient/Color.h"

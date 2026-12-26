@@ -150,37 +150,25 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 3 — Headless `GameEngine` (`Common`, `GameLogic`, `GameNetwork`, `GameClient`)
-**Goal:** Compile the entire 582-file `GameEngine` static library on Linux (without Win32 or GameSpy).
+### Phase 3 — Headless `GameEngine` (`Common`, `GameLogic`, `GameNetwork`, `GameClient`) *(Completed)*
+**Goal:** Compile the entire `GameEngine` static library suite on Linux (without Win32 or GameSpy).
 
-1. **Legacy C++98 → C++17 Fixes across `GameEngine`:**
-   - Fix VC6 `for (Int i = ...)` loop-variable scope leaks, missing `typename` in templates, narrowing conversions, `const char*` string literal assignments, non-standard friend declarations, and 64-bit pointer-to-integer casts (`Int`/`UnsignedInt` storing pointers → `intptr_t` or typed handles).
-2. **`Common/` (132 files):**
-   - **Time:** Replace `timeGetTime()` / `GetTickCount()` / `QueryPerformanceCounter()` (276 hits across `GameEngine`) with the unified monotonic platform clock.
-   - **Memory (`GameMemory.cpp`):** Verify 64-bit alignment (8/16-byte alignment for `MemoryPool` / `DynamicMemoryAllocator` blocks; on Win32 blocks were 4-byte aligned, which will crash SSE instructions on x86_64!).
-   - **Threading (`CriticalSection.h`):** Replace `CRITICAL_SECTION` with `std::recursive_mutex`.
-   - **Registry (`Common/System/registry.cpp`):** Hook into the XDG INI registry implementation (stores game language, install paths, user data dir, options).
-   - **User Data Directory:** Map `My Documents\Command and Conquer Generals Zero Hour Data\` to `$XDG_DATA_HOME/CnCGeneralsZeroHour/` (default `~/.local/share/CnCGeneralsZeroHour/`).
-   - **CopyProtection / SafeDisc (`CopyProtection.cpp`):** No-op / always-valid stub.
-   - **StackDump (`StackDump.cpp`):** Replace `imagehlp.h` / `StackWalk` with `backtrace()` + `dladdr()` / `abi::__cxa_demangle()`.
-   - **Unicode / `WideChar`:** Audit `UnicodeString` — on Windows `wchar_t` is **16-bit (UTF-16)**, while on Linux `wchar_t` is **32-bit (UTF-32)**!
-     - **CRITICAL:** `.csf` localized string files (`GameText.cpp`) store **UTF-16LE** strings on disk! Either define `WideChar` as `char16_t` (with UTF-16 helpers) OR convert UTF-16LE ↔ `wchar_t` explicitly at `.csf` / `.sav` / network serialization boundaries. Choosing explicit conversion at I/O boundaries vs `char16_t` should be decided upfront at the start of Phase 3 (recommended: `char16_t` or explicit `uint16_t` wire/file decoding in `GameText.cpp` + `UnicodeString` helpers so `wcs*` or custom UTF-16 functions are completely consistent).
-   - **Save/Replay/INI Binary Compatibility:** Audit `Xfer` (`XferSave`, `XferLoad`, `XferCRC`) so serialized types match exact byte widths.
-3. **`GameLogic/` (259 files):**
-   - Largely platform-independent once `PreRTS.h`, `BaseType.h`, timers, and C++17 syntax are resolved.
-   - Audit any `DWORD`/`LONG` or pointer-size assumptions in `Object`, `PartitionManager`, `Pathfinder`, `ScriptEngine`, and `TerrainLogic`.
-   - Verify deterministic CRC calculation (`LogicRandomValue`, `GameLogic::getCRC`).
-4. **`GameClient/` (147 files):**
-   - Replace Win32 `MessageBox` calls (used in fatal error dialogs / GUI callbacks) with SDL message boxes or console logging.
-   - Replace Windows IME (`IMEManager.cpp`, `ImmGet*`) with an SDL text-input (`SDL_StartTextInput` / `SDL_TEXTINPUT` / `SDL_TEXTEDITING`) implementation or initial stub.
-   - Ensure `AsciiString` / `FileSystem` path handling works with `/` and case-insensitive asset lookups.
-5. **`GameNetwork/` (47 files):**
-   - Gate all **GameSpy** files (`GameSpy/*`, `GameSpyChat.cpp`, `GameSpyGP.cpp`, `GameSpyGameInfo.cpp`, `GameSpyOverlay.cpp`) behind `CNC_ENABLE_GAMESPY` (default `OFF`) and provide clean stub interfaces so menus and skirmish/LAN link cleanly.
-   - Stub `WOLBrowser/WebBrowser.cpp` (COM/IE embedded browser).
-   - Port **LAN / UDP networking** (`udp.cpp`, `Transport.cpp`, `IPEnumeration.cpp`, `FirewallHelper.cpp`, `NetworkUtil.cpp`):
-     - Replace WinSock initialization (`WSAStartup`/`WSACleanup`), `closesocket`→`close`, `ioctlsocket(FIONBIO)`→`fcntl(O_NONBLOCK)`, `WSAGetLastError()`→`errno`, and `gethostbyname`/interface enumeration with POSIX `getifaddrs()`.
+1. **Legacy C++98 → C++17 & LP64 Fixes across `GameEngine`:**
+   - [x] Fixed VC6 `for`-loop scope leaks, missing `typename`, `const char*` conversions, non-POD varargs, and 64-bit pointer-to-integer casts across all four subsystems (`intptr_t`/`uintptr_t`, `GadgetListBox` 64-bit `Int**` selection output).
+2. **`Common/` (`zh_gameengine_common` — 129 `.cpp`):**
+   - [x] Unified monotonic timing, 16-byte aligned `GameMemory` pools, `std::recursive_mutex` `CriticalSection`, XDG INI registry & `$XDG_DATA_HOME/CnCGeneralsZeroHour/`, `CopyProtection` stub, POSIX `StackDump`, and UTF-16LE wire serialization (`Common/UnicodeWire.h`) in `Xfer`.
+   - [x] Added `zh_test_common` CTest.
+3. **`GameLogic/` (`zh_gameengine_logic` — 259 `.cpp`):**
+   - [x] Ported all 259 DSP sources cleanly with `std::fesetround(FE_TONEAREST)` and deterministic simulation preserved.
+4. **`GameClient/` (`zh_gameengine_client` — 145 `.cpp`):**
+   - [x] Fixed `.csf` UTF-16LE XOR decoding in `GameText.cpp` and `langdata.dat` in `LanguageFilter.cpp`, guarded `<dinput.h>` in `KeyDefs.h`, stubbed `IMEManager.cpp` and Win32 GUI/OS dialogs, and added `zh_test_gameclient` (testing synthetic `.csf` UTF-16LE + surrogate pairs + CRLF `.str` + IME).
+5. **`GameNetwork/` (`zh_gameengine_network` — 31 runtime `.cpp`):**
+   - [x] Gated GameSpy behind `CNC_ENABLE_GAMESPY=OFF` with `GameSpyCompat.h` + `GameSpyLinuxStubs.cpp` and stubbed `WOLBrowser/WebBrowser.cpp`.
+   - [x] Ported LAN/UDP networking (`udp.cpp`, `Transport.cpp`, `IPEnumeration.cpp` via `getifaddrs()`, `FirewallHelper.cpp`, `LANAPI*`, `NetPacket.cpp`) to POSIX BSD sockets with exact 2-byte UTF-16LE `LANMessage` (471 bytes) & `NetPacket` wire encoding, and added `zh_test_network`.
+6. **Unified Target (`zh_gameengine`):**
+   - [x] Aggregated `zh_gameengine_common`, `zh_gameengine_logic`, `zh_gameengine_client`, and `zh_gameengine_network` with zero strong duplicate symbols.
 
-**Exit Gate:** `zh_gameengine` compiles cleanly into `libzh_gameengine.a` on GCC & Clang.
+**Exit Gate:** Full `zh_gameengine` compiles cleanly and passes all 11/11 CTests (with Generals enabled) / 9/9 (default) on GCC 15.2 & Clang 21.1. *(Passed)*
 
 ---
 

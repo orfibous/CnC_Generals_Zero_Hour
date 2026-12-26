@@ -103,14 +103,20 @@
 #include "Common/DataChunk.h"
 #include "GameLogic/Scripts.h"
 
+#include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameSpy/BuddyThread.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
-#include "GameNetwork/LANAPICallbacks.h"
-#include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameSpy/PersistentStorageThread.h"
 
+#ifdef _PROFILE
 #include <rts/profile.h>
+#endif
+
+#if !defined(_WIN32)
+#include <cfenv>
+#endif
 
 DECLARE_PERF_TIMER(SleepyMaintenance)
 
@@ -197,6 +203,7 @@ static Waypoint * findNamedWaypoint(AsciiString name)
 // ------------------------------------------------------------------------------------------------
 void setFPMode( void )
 {
+#ifdef _WIN32
   // Set floating point round mode to CHOP, which only comes
   // into play when precision is exceeded.  This is necessary
   // for the fast float to int routines used elsewhere in the
@@ -215,6 +222,9 @@ void setFPMode( void )
 	newVal = (newVal & ~_MCW_PC) | (_PC_24   & _MCW_PC);
 
 	_controlfp(newVal, _MCW_PC | _MCW_RC);
+#else
+	std::fesetround(FE_TONEAREST);
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -1106,8 +1116,8 @@ void GameLogic::startNewGame( Bool loadingSaveGame )
 {
 
 	#ifdef DUMP_PERF_STATS
-	__int64 startTime64;
-	__int64 endTime64,freq64;
+	Int64 startTime64;
+	Int64 endTime64,freq64;
 	GetPrecisionTimerTicksPerSec(&freq64);
 	GetPrecisionTimer(&startTime64);
 	#endif
@@ -3601,7 +3611,7 @@ void GameLogic::update( void )
 
 	#ifdef DUMP_PERF_STATS
 		char Buf[1024];
-		__int64 freq64;
+		Int64 freq64;
 		GetPrecisionTimerTicksPerSec(&freq64);
 
 		sprintf(Buf,"Texture=%f, Anim=%f, CreateRobj=%f, Load3DAssets=%f\n",

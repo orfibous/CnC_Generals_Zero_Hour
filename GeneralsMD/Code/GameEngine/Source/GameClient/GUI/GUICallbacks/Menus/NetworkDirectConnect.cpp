@@ -31,7 +31,11 @@
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/peer/peer.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 #include "Common/QuotedPrintable.h"
 #include "Common/UserPreferences.h"

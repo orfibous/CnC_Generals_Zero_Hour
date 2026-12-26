@@ -165,10 +165,10 @@ ObjectID CountermeasuresBehavior::calculateCountermeasureToDivertTo( const Objec
 	Object *closestFlare = NULL;
 
 	//Start at the end of the list and go towards the beginning.
-	CountermeasuresVec::iterator it = m_counterMeasures.end();
 	//end is actually the end so advance the iterator.
-	if( it )
+	if( !m_counterMeasures.empty() )
 	{
+		CountermeasuresVec::iterator it = m_counterMeasures.end();
 		--it;
 		while( iteratorMax-- )
 		{

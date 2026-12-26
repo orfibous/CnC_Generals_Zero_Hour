@@ -190,15 +190,16 @@ Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& 
 AsciiString GetRegistryLanguage(void)
 {
 	static Bool cached = FALSE;
-	// NOTE: static causes a memory leak, but we have to keep it because the value is cached.
-	static AsciiString val = "english";
+	// Cache in std::string so it does not hold a DMA-backed AsciiString past shutdownMemoryManager().
+	static std::string cachedVal = "english";
 	if (cached) {
-		return val;
-	} else {
-		cached = TRUE;
+		return AsciiString(cachedVal.c_str());
 	}
+	cached = TRUE;
 
+	AsciiString val(cachedVal.c_str());
 	GetStringFromRegistry("", "Language", val);
+	cachedVal = val.str();
 	return val;
 }
 

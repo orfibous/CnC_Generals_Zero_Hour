@@ -63,8 +63,7 @@ void LANAPI::handleRequestLocations( LANMessage *msg, UnsignedInt senderIP )
 				reply.LANMessageType = LANMessage::MSG_GAME_ANNOUNCE;
 				AsciiString gameOpts = GenerateGameOptionsString();
 				strncpy(reply.GameInfo.options,gameOpts.str(),m_lanMaxOptionsLength);
-				wcsncpy(reply.GameInfo.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-				reply.GameInfo.gameName[g_lanGameNameLength] = 0;
+				LANCopyWideString(reply.GameInfo.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 				reply.GameInfo.inProgress = m_currentGame->isGameInProgress();
 
 				sendMessage(&reply);
@@ -86,7 +85,7 @@ void LANAPI::handleRequestLocations( LANMessage *msg, UnsignedInt senderIP )
 	{
 		removePlayer(player);
 	}
-	player->setName(UnicodeString(msg->name));
+	player->setName(LANReadWideString(msg->name, g_lanPlayerNameLength));
 	player->setHost(msg->hostName);
 	player->setLogin(msg->userName);
 	player->setLastHeard(timeGetTime());
@@ -111,11 +110,12 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 
 		if (m_currentGame == NULL)
 		{
-			LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+			UnicodeString announcedName = LANReadWideString(msg->GameInfo.gameName, g_lanGameNameLength);
+			LANGameInfo *game = LookupGame(announcedName);
 			if (!game)
 			{
 				game = NEW LANGameInfo;
-				game->setName(UnicodeString(msg->GameInfo.gameName));
+				game->setName(announcedName);
 				addGame(game);
 			}
 			Bool success = ParseGameOptionsString(game,AsciiString(msg->GameInfo.options));
@@ -135,11 +135,12 @@ void LANAPI::handleGameAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	}
 	else
 	{
-		LANGameInfo *game = LookupGame(UnicodeString(msg->GameInfo.gameName));
+		UnicodeString announcedName = LANReadWideString(msg->GameInfo.gameName, g_lanGameNameLength);
+		LANGameInfo *game = LookupGame(announcedName);
 		if (!game)
 		{
 			game = NEW LANGameInfo;
-			game->setName(UnicodeString(msg->GameInfo.gameName));
+			game->setName(announcedName);
 			addGame(game);
 		}
 		Bool success = ParseGameOptionsString(game,AsciiString(msg->GameInfo.options));
@@ -172,7 +173,7 @@ void LANAPI::handleLobbyAnnounce( LANMessage *msg, UnsignedInt senderIP )
 	{
 		removePlayer(player);
 	}
-	player->setName(UnicodeString(msg->name));
+	player->setName(LANReadWideString(msg->name, g_lanPlayerNameLength));
 	player->setHost(msg->hostName);
 	player->setLogin(msg->userName);
 	player->setLastHeard(timeGetTime());
@@ -195,8 +196,7 @@ void LANAPI::handleRequestGameInfo( LANMessage *msg, UnsignedInt senderIP )
 			
 			AsciiString gameOpts = GameInfoToAsciiString(m_currentGame);
 			strncpy(reply.GameInfo.options,gameOpts.str(),m_lanMaxOptionsLength);
-			wcsncpy(reply.GameInfo.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-			reply.GameInfo.gameName[g_lanGameNameLength] = 0;
+			LANCopyWideString(reply.GameInfo.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 			reply.GameInfo.inProgress = m_currentGame->isGameInProgress();
 			reply.GameInfo.isDirectConnect = m_currentGame->getIsDirectConnect();
 
@@ -289,10 +289,11 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			}
 
 			// We're the host, so see if he has a duplicate name
+			UnicodeString joinerName = LANReadWideString(msg->name, g_lanPlayerNameLength);
 			for (player = 0; canJoin && player<MAX_SLOTS; ++player)
 			{
 				LANGameSlot *slot = m_currentGame->getLANSlot(player);
-				if (slot->isHuman() && slot->getName().compare(msg->name) == 0)
+				if (slot->isHuman() && slot->getName().compare(joinerName) == 0)
 				{
 					// just deny duplicates
 					reply.LANMessageType = LANMessage::MSG_JOIN_DENY;
@@ -333,22 +334,21 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 					{
 						// OK, add him in.
 						reply.LANMessageType = LANMessage::MSG_JOIN_ACCEPT;
-						wcsncpy(reply.GameJoined.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-						reply.GameJoined.gameName[g_lanGameNameLength] = 0;
+						LANCopyWideString(reply.GameJoined.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 						reply.GameJoined.slotPosition = player;
 						reply.GameJoined.gameIP = m_localIP;
 						reply.GameJoined.playerIP = senderIP;
 
 						LANGameSlot newSlot;
-						newSlot.setState(SLOT_PLAYER, UnicodeString(msg->name));
+						newSlot.setState(SLOT_PLAYER, joinerName);
 						newSlot.setIP(senderIP);
 						newSlot.setPort(NETWORK_BASE_PORT_NUMBER);
 						newSlot.setLastHeard(timeGetTime());
 						newSlot.setSerial(msg->GameToJoin.serial);
 						m_currentGame->setSlot(player,newSlot);
-						DEBUG_LOG(("LANAPI::handleRequestJoin - added player %ls at ip 0x%08x to the game\n", msg->name, senderIP));
+						DEBUG_LOG(("LANAPI::handleRequestJoin - added player %ls at ip 0x%08x to the game\n", joinerName.str(), senderIP));
 
-						OnPlayerJoin(player, UnicodeString(msg->name));
+						OnPlayerJoin(player, joinerName);
 						responseIP = 0;
 
 						break;
@@ -358,8 +358,7 @@ void LANAPI::handleRequestJoin( LANMessage *msg, UnsignedInt senderIP )
 			if (canJoin && player == MAX_SLOTS)
 			{
 				reply.LANMessageType = LANMessage::MSG_JOIN_DENY;
-				wcsncpy(reply.GameNotJoined.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-				reply.GameNotJoined.gameName[g_lanGameNameLength] = 0;
+				LANCopyWideString(reply.GameNotJoined.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 				reply.GameNotJoined.reason = LANAPIInterface::RET_GAME_FULL;
 				reply.GameNotJoined.gameIP = m_localIP;
 				reply.GameNotJoined.playerIP = senderIP;
@@ -384,7 +383,7 @@ void LANAPI::handleJoinAccept( LANMessage *msg, UnsignedInt senderIP )
 	{
 		if (m_pendingAction == ACT_JOIN) // Are we trying to join?
 		{
-			m_currentGame = LookupGame(UnicodeString(msg->GameJoined.gameName));
+			m_currentGame = LookupGame(LANReadWideString(msg->GameJoined.gameName, g_lanGameNameLength));
 		
 			if (!m_currentGame)
 			{
@@ -434,7 +433,7 @@ void LANAPI::handleJoinDeny( LANMessage *msg, UnsignedInt senderIP )
 	{
 		if (m_pendingAction == ACT_JOIN) // Are we trying to join?
 		{
-			OnGameJoin(msg->GameNotJoined.reason, LookupGame(UnicodeString(msg->GameNotJoined.gameName)));
+			OnGameJoin(msg->GameNotJoined.reason, LookupGame(LANReadWideString(msg->GameNotJoined.gameName, g_lanGameNameLength)));
 			m_pendingAction = ACT_NONE;
 			m_expiration = 0;
 		}
@@ -484,7 +483,7 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 						slot.setState(SLOT_OPEN);
 						m_currentGame->setSlot( player, slot );
 					}
-					OnPlayerLeave(UnicodeString(msg->name));
+					OnPlayerLeave(LANReadWideString(msg->name, g_lanPlayerNameLength));
 					m_currentGame->getLANSlot(player)->setState(SLOT_OPEN);
 					m_currentGame->resetAccepted();
 					RequestGameOptions(GenerateGameOptionsString(), false, senderIP);
@@ -501,7 +500,7 @@ void LANAPI::handleRequestGameLeave( LANMessage *msg, UnsignedInt senderIP )
 		LANGameInfo *game = m_games;
 		while (game)
 		{
-			if (game->getName().compare(msg->GameToLeave.gameName) == 0)
+			if (game->getName().compare(LANReadWideString(msg->GameToLeave.gameName, g_lanGameNameLength)) == 0)
 			{
 				removeGame(game);
 				delete game;
@@ -579,15 +578,16 @@ void LANAPI::handleChat( LANMessage *msg, UnsignedInt senderIP )
 		LANPlayer *player;
 		if((player=LookupPlayer(senderIP)) != 0)
 		{
-			OnChat(UnicodeString(player->getName()), player->getIP(), UnicodeString(msg->Chat.message), msg->Chat.chatType);
+			OnChat(UnicodeString(player->getName()), player->getIP(), LANReadWideString(msg->Chat.message, g_lanMaxChatLength), msg->Chat.chatType);
 			player->setLastHeard(timeGetTime());
 		}
 	}
 	else
 	{
-		if (LookupGame(UnicodeString(msg->Chat.gameName)) != m_currentGame)
+		UnicodeString chatGameName = LANReadWideString(msg->Chat.gameName, g_lanGameNameLength);
+		if (LookupGame(chatGameName) != m_currentGame)
 		{
-			DEBUG_LOG(("Game '%ls' is not my game\n", msg->Chat.gameName));
+			DEBUG_LOG(("Game '%ls' is not my game\n", chatGameName.str()));
 			if (m_currentGame)
 			{
 				DEBUG_LOG(("Current game is '%ls'\n", m_currentGame->getName().str()));
@@ -600,7 +600,7 @@ void LANAPI::handleChat( LANMessage *msg, UnsignedInt senderIP )
 		{
 			if (m_currentGame && m_currentGame->getIP(player) == senderIP)
 			{
-				OnChat(UnicodeString(msg->name), m_currentGame->getIP(player), UnicodeString(msg->Chat.message), msg->Chat.chatType);
+				OnChat(LANReadWideString(msg->name, g_lanPlayerNameLength), m_currentGame->getIP(player), LANReadWideString(msg->Chat.message, g_lanMaxChatLength), msg->Chat.chatType);
 				break;
 			}
 		}
@@ -649,8 +649,7 @@ void LANAPI::handleInActive(LANMessage *msg, UnsignedInt senderIP) {
 		return;
 	}
 
-	UnicodeString playerName;
-	playerName = msg->name;
+	UnicodeString playerName = LANReadWideString(msg->name, g_lanPlayerNameLength);
 
 	Int slotNum = m_currentGame->getSlotNum(playerName);
 	if (slotNum < 0)

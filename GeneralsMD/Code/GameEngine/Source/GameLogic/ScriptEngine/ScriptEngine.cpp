@@ -57,6 +57,13 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
 
+#if !defined(_WIN32)
+typedef void (*FARPROC)(void);
+static inline HMODULE LoadLibrary(const char *) { return NULL; }
+static inline BOOL FreeLibrary(HMODULE) { return FALSE; }
+static inline FARPROC GetProcAddress(HMODULE, const char *) { return NULL; }
+#endif
+
 #ifdef _INTERNAL
 // for occasional debugging...
 //#pragma optimize("", off)

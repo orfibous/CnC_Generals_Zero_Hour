@@ -25,6 +25,12 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "GameNetwork/IPEnumeration.h"
+#ifndef _WIN32
+#include <ifaddrs.h>
+#include <arpa/inet.h>
+#include <netinet/in.h>
+#include <unistd.h>
+#endif
 
 IPEnumeration::IPEnumeration( void )
 {
@@ -34,11 +40,13 @@ IPEnumeration::IPEnumeration( void )
 
 IPEnumeration::~IPEnumeration( void )
 {
+#ifdef _WIN32
 	if (m_isWinsockInitialized)
 	{
 		WSACleanup();
 		m_isWinsockInitialized = false;
 	}
+#endif
 
 	EnumeratedIP *ip = m_IPlist;
 	while (ip)
@@ -54,6 +62,7 @@ EnumeratedIP * IPEnumeration::getAddresses( void )
 	if (m_IPlist)
 		return m_IPlist;
 
+#ifdef _WIN32
 	if (!m_isWinsockInitialized)
 	{
 		WORD verReq = MAKEWORD(2, 2);
@@ -108,16 +117,6 @@ EnumeratedIP * IPEnumeration::getAddresses( void )
 		UnsignedInt testIP = *((UnsignedInt *)entry);
 		UnsignedInt ip = ntohl(testIP);
 
-		/*
-		ip = *entry++;
-		ip <<= 8;
-		ip += *entry++;
-		ip <<= 8;
-		ip += *entry++;
-		ip <<= 8;
-		ip += *entry++;
-		*/
-
 		newIP->setIPstring(str);
 		newIP->setIP(ip);
 
@@ -148,12 +147,73 @@ EnumeratedIP * IPEnumeration::getAddresses( void )
 			}
 		}
 	}
+#else
+	struct ifaddrs *ifaddr = NULL;
+	if (getifaddrs(&ifaddr) != 0 || ifaddr == NULL)
+	{
+		DEBUG_LOG(("Failed call to getifaddrs; errno=%d\n", errno));
+		return NULL;
+	}
+
+	for (struct ifaddrs *ifa = ifaddr; ifa != NULL; ifa = ifa->ifa_next)
+	{
+		if (!ifa->ifa_addr || ifa->ifa_addr->sa_family != AF_INET)
+			continue;
+
+		const struct sockaddr_in *sin = reinterpret_cast<const struct sockaddr_in *>(ifa->ifa_addr);
+		UnsignedInt netIP = static_cast<UnsignedInt>(sin->sin_addr.s_addr);
+		UnsignedInt ip = ntohl(netIP);
+
+		// Deduplicate identical IPv4 addresses across aliases
+		Bool duplicate = FALSE;
+		for (EnumeratedIP *existing = m_IPlist; existing != NULL; existing = existing->getNext())
+		{
+			if (existing->getIP() == ip)
+			{
+				duplicate = TRUE;
+				break;
+			}
+		}
+		if (duplicate)
+			continue;
+
+		char addrBuf[INET_ADDRSTRLEN] = "";
+		if (!inet_ntop(AF_INET, &sin->sin_addr, addrBuf, sizeof(addrBuf)))
+			continue;
+
+		EnumeratedIP *newIP = newInstance(EnumeratedIP);
+		newIP->setIPstring(AsciiString(addrBuf));
+		newIP->setIP(ip);
+
+		DEBUG_LOG(("IP (%s): 0x%8.8X / 0x%8.8X (%s)\n", ifa->ifa_name ? ifa->ifa_name : "", netIP, ip, addrBuf));
+
+		// Insert in ascending IP order
+		if (!m_IPlist || newIP->getIP() < m_IPlist->getIP())
+		{
+			newIP->setNext(m_IPlist);
+			m_IPlist = newIP;
+		}
+		else
+		{
+			EnumeratedIP *p = m_IPlist;
+			while (p->getNext() && p->getNext()->getIP() < newIP->getIP())
+			{
+				p = p->getNext();
+			}
+			newIP->setNext(p->getNext());
+			p->setNext(newIP);
+		}
+	}
+
+	freeifaddrs(ifaddr);
+#endif
 
 	return m_IPlist;
 }
 
 AsciiString IPEnumeration::getMachineName( void )
 {
+#ifdef _WIN32
 	if (!m_isWinsockInitialized)
 	{
 		WORD verReq = MAKEWORD(2, 2);
@@ -161,23 +221,29 @@ AsciiString IPEnumeration::getMachineName( void )
 
 		int err = WSAStartup(verReq, &wsadata);
 		if (err != 0) {
-			return NULL;
+			return AsciiString::TheEmptyString;
 		}
 
 		if ((LOBYTE(wsadata.wVersion) != 2) || (HIBYTE(wsadata.wVersion) !=2)) {
 			WSACleanup();
-			return NULL;
+			return AsciiString::TheEmptyString;
 		}
 		m_isWinsockInitialized = true;
 	}
+#endif
 
 	// get the local machine's host name
 	char hostname[256];
 	if (gethostname(hostname, sizeof(hostname)))
 	{
+#ifdef _WIN32
 		DEBUG_LOG(("Failed call to gethostname; WSAGetLastError returned %d\n", WSAGetLastError()));
-		return NULL;
+#else
+		DEBUG_LOG(("Failed call to gethostname; errno returned %d\n", errno));
+#endif
+		return AsciiString::TheEmptyString;
 	}
+	hostname[sizeof(hostname) - 1] = '\0';
 
 	return AsciiString(hostname);
 }

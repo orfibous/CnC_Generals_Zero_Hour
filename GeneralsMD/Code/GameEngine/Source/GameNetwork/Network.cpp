@@ -342,7 +342,11 @@ void Network::init()
 
 	m_localStatus = NETLOCALSTATUS_PREGAME;
 
+#ifdef _WIN32
 	QueryPerformanceFrequency((LARGE_INTEGER *)&m_perfCountFreq);
+#else
+	m_perfCountFreq = PlatformGetPerfFrequency();
+#endif
 	m_nextFrameTime = 0;
 	m_sawCRCMismatch = FALSE;
 	m_checkCRCsThisFrame = FALSE;
@@ -759,7 +763,11 @@ void Network::endOfGameCheck() {
 
 Bool Network::timeForNewFrame() {
 	__int64 curTime;
+#ifdef _WIN32
 	QueryPerformanceCounter((LARGE_INTEGER *)&curTime);
+#else
+	curTime = PlatformGetPerfCounter();
+#endif
 	__int64 frameDelay = m_perfCountFreq / m_frameRate;
 
 	/*

@@ -22,6 +22,9 @@
 #ifndef __cdecl
 #define __cdecl
 #endif
+#ifndef _cdecl
+#define _cdecl
+#endif
 #ifndef __stdcall
 #define __stdcall
 #endif
@@ -113,6 +116,9 @@ typedef struct { LONG left, top, right, bottom; } RECT;
 #ifndef INVALID_HANDLE_VALUE
 #define INVALID_HANDLE_VALUE ((HANDLE)(intptr_t)-1)
 #endif
+#ifndef VK_RETURN
+#define VK_RETURN 0x0D
+#endif
 
 #ifdef __cplusplus
 static_assert(sizeof(DWORD) == 4, "DWORD must be 32-bit");
@@ -127,6 +133,8 @@ extern "C" {
 static inline int _wcsicmp(const wchar_t *a, const wchar_t *b) { return wcscasecmp(a, b); }
 static inline int _wcsnicmp(const wchar_t *a, const wchar_t *b, size_t n) { return wcsncasecmp(a, b, n); }
 static inline int _vsnwprintf(wchar_t *buf, size_t n, const wchar_t *fmt, va_list args) { return vswprintf(buf, n, fmt, args); }
+static inline int _wtoi(const wchar_t *s) { return s ? (int)wcstol(s, NULL, 10) : 0; }
+static inline int iswascii(unsigned int c) { return c <= 0x7fu; }
 
 static inline int stricmp(const char *left, const char *right)
 {
@@ -289,6 +297,18 @@ static inline DWORD timeGetTime(void)
 static inline DWORD GetTickCount(void)
 {
     return PlatformGetTimeMs();
+}
+static inline BOOL QueryPerformanceCounter(LARGE_INTEGER *lpPerformanceCount)
+{
+    if (!lpPerformanceCount) return 0;
+    lpPerformanceCount->QuadPart = PlatformGetPerfCounter();
+    return 1;
+}
+static inline BOOL QueryPerformanceFrequency(LARGE_INTEGER *lpFrequency)
+{
+    if (!lpFrequency) return 0;
+    lpFrequency->QuadPart = PlatformGetPerfFrequency();
+    return 1;
 }
 
 #ifdef __cplusplus

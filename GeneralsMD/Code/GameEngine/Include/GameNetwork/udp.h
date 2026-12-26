@@ -28,18 +28,15 @@
 #ifndef UDP_HEADER
 #define UDP_HEADER
 
-#ifdef _UNIX
-#include <errno.h>
-#endif
-
-#ifdef _WINDOWS
+#ifdef _WIN32
 #include <winsock.h>
 #include <io.h>
 //#define close _close
 //#define read  _read
 //#define write _write
 
-#else  //UNIX
+#else  // POSIX / Linux
+#include <errno.h>
 #include <netdb.h>
 #include <sys/types.h>
 #include <sys/socket.h>

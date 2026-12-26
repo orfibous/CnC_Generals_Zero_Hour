@@ -154,3 +154,23 @@ if(BUILD_TESTING)
     add_test(NAME ${prefix}_test_common COMMAND ${prefix}_test_common)
     set_tests_properties(${prefix}_test_common PROPERTIES TIMEOUT 30)
 endif()
+
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineLogic.cmake")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineLogic.cmake")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineNetwork.cmake")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineNetwork.cmake")
+endif()
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineClient.cmake")
+    include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineClient.cmake")
+endif()
+
+if(TARGET ${prefix}_gameengine_logic AND TARGET ${prefix}_gameengine_client AND TARGET ${prefix}_gameengine_network)
+    add_library(${prefix}_gameengine INTERFACE)
+    target_link_libraries(${prefix}_gameengine INTERFACE
+        ${prefix}_gameengine_client
+        ${prefix}_gameengine_logic
+        ${prefix}_gameengine_network
+        ${prefix}_gameengine_common
+    )
+endif()

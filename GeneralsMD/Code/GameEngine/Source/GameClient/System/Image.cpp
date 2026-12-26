@@ -36,6 +36,7 @@
 #define DEFINE_IMAGE_STATUS_NAMES
 #include "Lib/BaseType.h"
 #include "Common/Debug.h"
+#include "Common/FileSystem.h"
 #include "Common/INI.h"
 #include "Common/GlobalData.h"
 #include "GameClient/Image.h"
@@ -234,16 +235,26 @@ void ImageCollection::load( Int textureSize )
 	char buffer[ _MAX_PATH ];
 	INI ini;
 	// first load in the user created mapped image files if we have them.
-	WIN32_FIND_DATA findData;
 	AsciiString userDataPath;	
 	if(TheGlobalData)
 	{
+#ifdef _WIN32
+		WIN32_FIND_DATA findData;
 		userDataPath.format("%sINI\\MappedImages\\*.ini",TheGlobalData->getPath_UserData().str());
 		if(FindFirstFile(userDataPath.str(), &findData) !=INVALID_HANDLE_VALUE)
 		{
 			userDataPath.format("%sINI\\MappedImages",TheGlobalData->getPath_UserData().str());
 			ini.loadDirectory(userDataPath, TRUE, INI_LOAD_OVERWRITE, NULL );
 		}
+#else
+		userDataPath.format("%sINI/MappedImages", TheGlobalData->getPath_UserData().str());
+		FilenameList files;
+		TheFileSystem->getFileListInDirectory(userDataPath, AsciiString("*.ini"), files, FALSE);
+		if (!files.empty())
+		{
+			ini.loadDirectory(userDataPath, TRUE, INI_LOAD_OVERWRITE, NULL);
+		}
+#endif
 	}
 
 	// construct path to the mapped images folder of the correct texture size
