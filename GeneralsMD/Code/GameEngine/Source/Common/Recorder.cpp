@@ -22,7 +22,8 @@
 //																																						//
 ////////////////////////////////////////////////////////////////////////////////
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "Common/Recorder.h"
 #include "Common/FileSystem.h"
@@ -56,10 +57,21 @@ Int REPLAY_CRC_INTERVAL = 100;
 const char *replayExtention = ".rep";
 const char *lastReplayFileName = "00000000";	// a name the user is unlikely to ever type, but won't cause panic & confusion
 
+// Replay timestamps and UTF-16 code units have the Win32 binary widths.
+static void writeReplayTime(FILE *file,time_t value) {
+    const int32_t wire=static_cast<int32_t>(value); fwrite(&wire,sizeof(wire),1,file);
+}
+static void readReplayTime(FILE *file,time_t& value) {
+    int32_t wire=0; fread(&wire,sizeof(wire),1,file); value=wire;
+}
+static void writeReplayString(FILE *file,const wchar_t *text) {
+    const auto bytes=UnicodeWire::encode(text);
+    if (!bytes.empty()) fwrite(bytes.data(),bytes.size(),1,file);
+}
 static time_t startTime;
 static const UnsignedInt startTimeOffset = 6;
-static const UnsignedInt endTimeOffset = startTimeOffset + sizeof(time_t);
-static const UnsignedInt framesOffset = endTimeOffset + sizeof(time_t);
+static const UnsignedInt endTimeOffset = startTimeOffset + sizeof(int32_t);
+static const UnsignedInt framesOffset = endTimeOffset + sizeof(int32_t);
 static const UnsignedInt desyncOffset = framesOffset + sizeof(UnsignedInt);
 static const UnsignedInt quitEarlyOffset = desyncOffset + sizeof(Bool);
 static const UnsignedInt disconOffset = quitEarlyOffset + sizeof(Bool);
@@ -75,7 +87,7 @@ void RecorderClass::logGameStart(AsciiString options)
 	if (!fseek(m_file, startTimeOffset, SEEK_SET))
 	{
 		// save off start time
-		fwrite(&startTime, sizeof(time_t), 1, m_file);
+		writeReplayTime(m_file,startTime);
 	}
 	// move back to end of stream
 #ifdef DEBUG_CRASHING
@@ -89,7 +101,7 @@ void RecorderClass::logGameStart(AsciiString options)
 	{
 		//if (TheLAN)
 		{
-			unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+			DWORD bufSize = MAX_COMPUTERNAME_LENGTH + 1;
 			char computerName[MAX_COMPUTERNAME_LENGTH + 1];
 			if (!GetComputerName(computerName, &bufSize))
 			{
@@ -148,7 +160,7 @@ void RecorderClass::logPlayerDisconnect(UnicodeString player, Int slot)
 #if defined(_DEBUG) || defined(_INTERNAL)
 	if (TheGlobalData->m_saveStats)
 	{
-		unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+		DWORD bufSize = MAX_COMPUTERNAME_LENGTH + 1;
 		char computerName[MAX_COMPUTERNAME_LENGTH + 1];
 		if (!GetComputerName(computerName, &bufSize))
 		{
@@ -194,7 +206,7 @@ void RecorderClass::logCRCMismatch( void )
 	if (TheGlobalData->m_saveStats)
 	{
 		m_wasDesync = TRUE;
-		unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+		DWORD bufSize = MAX_COMPUTERNAME_LENGTH + 1;
 		char computerName[MAX_COMPUTERNAME_LENGTH + 1];
 		if (!GetComputerName(computerName, &bufSize))
 		{
@@ -229,7 +241,7 @@ void RecorderClass::logGameEnd( void )
 	if (!fseek(m_file, endTimeOffset, SEEK_SET))
 	{
 		// save off end time
-		fwrite(&t, sizeof(time_t), 1, m_file);
+		writeReplayTime(m_file,t);
 	}
 	// move to appropriate offset
 	if (!fseek(m_file, framesOffset, SEEK_SET))
@@ -249,7 +261,7 @@ void RecorderClass::logGameEnd( void )
 	{
 		//if (TheLAN)
 		{
-			unsigned long bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+			DWORD bufSize = MAX_COMPUTERNAME_LENGTH + 1;
 			char computerName[MAX_COMPUTERNAME_LENGTH + 1];
 			if (!GetComputerName(computerName, &bufSize))
 			{
@@ -558,8 +570,8 @@ void RecorderClass::startRecording(GameDifficulty diff, Int originalGameMode, In
 	// **** if this changes, change the LAN code above ****
 	//
 	time_t t = 0;
-	fwrite(&t, sizeof(time_t), 1, m_file);	// reserve space for start time
-	fwrite(&t, sizeof(time_t), 1, m_file);	// reserve space for end time
+	writeReplayTime(m_file,t);	// reserve space for start time
+	writeReplayTime(m_file,t);	// reserve space for end time
 
 	UnsignedInt frames = 0;
 	fwrite(&frames, sizeof(UnsignedInt), 1, m_file);	// reserve space for duration in frames
@@ -575,8 +587,8 @@ void RecorderClass::startRecording(GameDifficulty diff, Int originalGameMode, In
 	// Print out the name of the replay.
 	UnicodeString replayName;
 	replayName = TheGameText->fetch("GUI:LastReplay");
-	fwprintf(m_file, L"%ws", replayName.str());
-	fputwc(0, m_file);
+	writeReplayString(m_file,replayName.str());
+	fputc(0,m_file); fputc(0,m_file);
 
 	// Date and Time
 	SYSTEMTIME systemTime;
@@ -587,10 +599,10 @@ void RecorderClass::startRecording(GameDifficulty diff, Int originalGameMode, In
 	UnicodeString versionString = TheVersion->getUnicodeVersion();
 	UnicodeString versionTimeString = TheVersion->getUnicodeBuildTime();
 	UnsignedInt versionNumber = TheVersion->getVersionNumber();
-	fwprintf(m_file, L"%ws", versionString.str());
-	fputwc(0, m_file);
-	fwprintf(m_file, L"%ws", versionTimeString.str());
-	fputwc(0, m_file);
+	writeReplayString(m_file,versionString.str());
+	fputc(0,m_file); fputc(0,m_file);
+	writeReplayString(m_file,versionTimeString.str());
+	fputc(0,m_file); fputc(0,m_file);
 	fwrite(&versionNumber, sizeof(UnsignedInt), 1, m_file);
 	fwrite(&(TheGlobalData->m_exeCRC), sizeof(UnsignedInt), 1, m_file);
 	fwrite(&(TheGlobalData->m_iniCRC), sizeof(UnsignedInt), 1, m_file);
@@ -659,11 +671,11 @@ void RecorderClass::startRecording(GameDifficulty diff, Int originalGameMode, In
 			continue;
 		}
 		UnicodeString name = player->getPlayerDisplayName();
-		fwprintf(m_file, L"%s", name.str());
-		fputwc(0, m_file);
+		writeReplayString(m_file,name.str());
+		fputc(0,m_file); fputc(0,m_file);
 		UnicodeString faction = player->getFaction()->getFactionDisplayName();
-		fwprintf(m_file, L"%s", faction.str());
-		fputwc(0, m_file);
+		writeReplayString(m_file,faction.str());
+		fputc(0,m_file); fputc(0,m_file);
 		Int color = player->getColor()->getAsInt();
 		fwrite(&color, sizeof(color), 1, m_file);
 		Int team = 0;
@@ -805,7 +817,8 @@ void RecorderClass::writeArgument(GameMessageArgumentDataType type, const GameMe
 	} else if (type == ARGUMENTDATATYPE_TIMESTAMP) {
 		fwrite(&(arg.timestamp), sizeof(arg.timestamp), 1, m_file);
 	} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-		fwrite(&(arg.wChar), sizeof(arg.wChar), 1, m_file);
+		uint16_t wire=static_cast<uint16_t>(arg.wChar);
+        fwrite(&wire,sizeof(wire),1,m_file);
 	}
 }
 
@@ -836,8 +849,8 @@ Bool RecorderClass::readReplayHeader(ReplayHeader& header)
 	}
 
 	// read in some stats
-	fread(&header.startTime, sizeof(time_t), 1, m_file);
-	fread(&header.endTime, sizeof(time_t), 1, m_file);
+	readReplayTime(m_file,header.startTime);
+	readReplayTime(m_file,header.endTime);
 
 	fread(&header.frameDuration, sizeof(UnsignedInt), 1, m_file);
 
@@ -1165,6 +1178,16 @@ Bool RecorderClass::playbackFile(AsciiString filename)
  * Read a unicode string from the current file position. The string is assumed to be 0-terminated.
  */
 UnicodeString RecorderClass::readUnicodeString() {
+#ifndef _WIN32
+    std::vector<uint8_t> bytes;
+    for (size_t i=0;i<1023;++i) {
+        int lo=fgetc(m_file),hi=fgetc(m_file);
+        if (lo==EOF || hi==EOF || (lo==0 && hi==0)) break;
+        bytes.push_back(uint8_t(lo)); bytes.push_back(uint8_t(hi));
+    }
+    return UnicodeString(UnicodeWire::decode(bytes.data(),bytes.size()).c_str());
+#else
+
 	UnsignedShort str[1024] = L"";
 	Int index = 0;
 
@@ -1187,6 +1210,8 @@ UnicodeString RecorderClass::readUnicodeString() {
 
 	UnicodeString retval(str);
 	return retval;
+
+#endif
 }
 
 /**
@@ -1442,8 +1467,9 @@ void RecorderClass::readArgument(GameMessageArgumentDataType type, GameMessage *
 		}
 #endif
 	} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-		WideChar theid;
-		fread(&theid, sizeof(theid), 1, m_file);
+		uint16_t wire=0;
+        fread(&wire,sizeof(wire),1,m_file);
+        WideChar theid=static_cast<WideChar>(wire);
 		msg->appendWideCharArgument(theid);
 #ifdef DEBUG_LOGGING
 		if (m_doingAnalysis)

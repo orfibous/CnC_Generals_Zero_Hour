@@ -125,6 +125,7 @@ inline Bool IsSubdualDamage( DamageType type )
 		case DAMAGE_SUBDUAL_BUILDING:
 		case DAMAGE_SUBDUAL_UNRESISTABLE:
 			return TRUE;
+	default: break;
 	}
 
 	return FALSE;
@@ -145,6 +146,7 @@ inline Bool IsHealthDamagingDamage( DamageType type )
 		case DAMAGE_KILLPILOT:
 		case DAMAGE_KILL_GARRISONED:
 			return FALSE;
+	default: break;
 	}
 
 	return TRUE;

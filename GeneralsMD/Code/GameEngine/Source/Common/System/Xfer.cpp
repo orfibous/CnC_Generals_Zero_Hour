@@ -30,7 +30,9 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"
+static_assert(sizeof(Int)==4 && sizeof(UnsignedInt)==4 && sizeof(Real)==4 && sizeof(Bool)==1 && sizeof(Byte)==1 && sizeof(UnsignedShort)==2 && sizeof(Int64)==8, "Xfer wire widths must match Win32");	// This must go first in EVERY cpp file int the GameEngine
 #include "Common/Upgrade.h"
 #include "Common/GameState.h"
 #include "Common/Xfer.h"
@@ -206,7 +208,8 @@ void Xfer::xferMarkerLabel( AsciiString asciiStringData )
 void Xfer::xferUnicodeString( UnicodeString *unicodeStringData )
 {
 
-	xferImplementation( (void *)unicodeStringData->str(), sizeof( WideChar ) * unicodeStringData->getLength() );
+	auto bytes=UnicodeWire::encode(unicodeStringData->str());
+	if (!bytes.empty()) xferImplementation(bytes.data(),bytes.size());
 
 }  // end xferUnicodeString
 

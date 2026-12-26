@@ -37,3 +37,13 @@ int64_t PlatformGetPerfFrequency(void)
 }
 
 #endif // Linux / non-Windows
+
+#ifndef _WIN32
+#include <filesystem>
+extern "C" BOOL CopyFile(const char *src,const char *dst,BOOL failIfExists) {
+    std::error_code ec;
+    return std::filesystem::copy_file(src,dst,failIfExists?std::filesystem::copy_options::none:std::filesystem::copy_options::overwrite_existing,ec);
+}
+extern "C" BOOL DeleteFile(const char *path) { return unlink(path)==0; }
+extern "C" BOOL CreateDirectory(const char *path,void*) { return mkdir(path,0700)==0; }
+#endif

@@ -28,7 +28,8 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file int the GameEngine
 #include "Common/XferSave.h"
 #include "Common/Snapshot.h"
 #include "Common/GameMemory.h"
@@ -317,8 +318,9 @@ void XferSave::xferAsciiString( AsciiString *asciiStringData )
 void XferSave::xferUnicodeString( UnicodeString *unicodeStringData )
 {
 	
+	auto bytes=UnicodeWire::encode(unicodeStringData->str());
 	// sanity
-	if( unicodeStringData->getLength() > 255 )
+	if( bytes.size()/2 > 255 )
 	{
 
 		DEBUG_CRASH(( "XferSave cannot save this unicode string because it's too long.  Change the size of the length header (but be sure to preserve save file compatability\n" ));
@@ -327,12 +329,12 @@ void XferSave::xferUnicodeString( UnicodeString *unicodeStringData )
 	}  // end if
 
 	// save length of string to follow
-	UnsignedByte len = unicodeStringData->getLength();
+	UnsignedByte len = bytes.size()/2;
 	xferUnsignedByte( &len );
 
 	// save string data
 	if( len > 0 )
-		xferUser( (void *)unicodeStringData->str(), sizeof( WideChar ) * len );
+		xferUser(bytes.data(),bytes.size());
 
 }  // end xferUnicodeString
 

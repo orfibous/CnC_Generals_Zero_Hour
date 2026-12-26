@@ -32,7 +32,12 @@
 #define _CRC_H_
 
 #include "Lib/BaseType.h"
-#include "winsock2.h" // for htonl
+#ifdef _WIN32
+#include "winsock2.h"
+#else
+#include <arpa/inet.h>
+#endif
+// // for htonl
 
 #ifdef _DEBUG
 
@@ -85,25 +90,12 @@ public:
     }
     */
 
-    // ASM version, verified by comparing resulting data with C++ version data
-    unsigned *crcPtr=&crc;
-    _asm
-    {
-      mov esi,[buf]
-      mov ecx,[len]
-      dec ecx
-      mov edi,[crcPtr]
-      mov ebx,dword ptr [edi]
-      xor eax,eax
-    lp:
-      mov al,byte ptr [esi]
-      shl ebx,1
-      inc esi
-      adc ebx,eax
-      dec ecx
-      jns lp
-      mov dword ptr [edi],ebx
-    };
+    const auto *bytes=static_cast<const UnsignedByte*>(buf);
+    for (Int i=0;i<len;++i) {
+        const UnsignedInt carry=crc>>31;
+        crc=(crc<<1)+bytes[i]+carry;
+    }
+
   }
 
   /// Clears the CRC to 0

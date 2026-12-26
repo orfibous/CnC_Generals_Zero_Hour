@@ -169,7 +169,9 @@ void initSubsystem(SUBSYSTEM*& sysref, AsciiString name, SUBSYSTEM* sys, Xfer *p
 
 //-------------------------------------------------------------------------------------------------
 extern HINSTANCE ApplicationHInstance;  ///< our application instance
+#ifdef _WIN32
 extern CComModule _Module;
+#endif
 
 //-------------------------------------------------------------------------------------------------
 static void updateTGAtoDDS();
@@ -183,14 +185,20 @@ Int GameEngine::getFramesPerSecondLimit( void )
 GameEngine::GameEngine( void )
 {
 	// Set the time slice size to 1 ms.
+	#ifdef _WIN32
 	timeBeginPeriod(1);
+	#endif
 
 	// initialize to non garbage values
 	m_maxFPS = 0;
 	m_quitting = FALSE;
 	m_isActive = FALSE;
 
+	#ifdef _WIN32
+
 	_Module.Init(NULL, ApplicationHInstance);
+
+	#endif
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -228,14 +236,20 @@ GameEngine::~GameEngine()
 
 	Drawable::killStaticImages();
 
+	#ifdef _WIN32
+
 	_Module.Term();
+
+	#endif
 
 #ifdef PERF_TIMERS
 	PerfGather::termPerfDump();
 #endif
 
 	// Restore the previous time slice for Windows.
+	#ifdef _WIN32
 	timeEndPeriod(1);
+	#endif
 }
 
 void GameEngine::setFramesPerSecondLimit( Int fps )
@@ -285,8 +299,8 @@ void GameEngine::init( int argc, char *argv[] )
 
 
 	#ifdef DUMP_PERF_STATS////////////////////////////////////////////////////////////
-	__int64 startTime64;//////////////////////////////////////////////////////////////
-	__int64 endTime64,freq64;///////////////////////////////////////////////////////////
+	Int64 startTime64;//////////////////////////////////////////////////////////////
+	Int64 endTime64,freq64;///////////////////////////////////////////////////////////
 	GetPrecisionTimerTicksPerSec(&freq64);///////////////////////////////////////////////
 	GetPrecisionTimer(&startTime64);////////////////////////////////////////////////////
   char Buf[256];//////////////////////////////////////////////////////////////////////
@@ -1006,4 +1020,8 @@ void updateTGAtoDDS()
 // If we're using the Wide character version of MessageBox, then there's no additional
 // processing necessary. Please note that this is a sleazy way to get this information,
 // but pending a better one, this'll have to do.
+#ifdef _WIN32
 extern const Bool TheSystemIsUnicode = (((void*) (::MessageBox)) == ((void*) (::MessageBoxW)));
+#else
+extern const Bool TheSystemIsUnicode = true;
+#endif

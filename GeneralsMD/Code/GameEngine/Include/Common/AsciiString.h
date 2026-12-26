@@ -57,7 +57,11 @@
 
 class UnicodeString;
 
+#ifdef _WIN32
 #include "windows.h"
+#else
+#include "Platform/PlatformCompat.h"
+#endif
 
 // -----------------------------------------------------
 /**
@@ -379,7 +383,11 @@ inline AsciiString::AsciiString(const AsciiString& stringSrc) : m_data(stringSrc
 	if (m_data)
 		// ++m_data->m_refCount;
     // yes, I know it's not a DWord but we're incrementing so we're safe
+    #ifdef _WIN32
     InterlockedIncrement((long *)&m_data->m_refCount);
+#else
+    __atomic_add_fetch(&m_data->m_refCount, 1, __ATOMIC_SEQ_CST);
+#endif
 	validate();
 }
 
@@ -391,7 +399,11 @@ inline void AsciiString::releaseBuffer()
 	validate();
 	if (m_data)
 	{
+    #ifdef _WIN32
     InterlockedDecrement((long *)&m_data->m_refCount);
+#else
+    __atomic_sub_fetch(&m_data->m_refCount, 1, __ATOMIC_SEQ_CST);
+#endif
 		if (!m_data->m_refCount)
 			freeBytes();
 		m_data = 0;
@@ -456,14 +468,22 @@ inline void AsciiString::set(const AsciiString& stringSrc)
     // from the same thread which is illegal using fast CS's
 		if (m_data)
     {
-      InterlockedDecrement((long *)&m_data->m_refCount);
+      #ifdef _WIN32
+    InterlockedDecrement((long *)&m_data->m_refCount);
+#else
+    __atomic_sub_fetch(&m_data->m_refCount, 1, __ATOMIC_SEQ_CST);
+#endif
 		  if (!m_data->m_refCount)
 			  freeBytes();
     }
 
 		m_data = stringSrc.m_data;
 		if (m_data)
-      InterlockedIncrement((long *)&m_data->m_refCount);
+      #ifdef _WIN32
+    InterlockedIncrement((long *)&m_data->m_refCount);
+#else
+    __atomic_add_fetch(&m_data->m_refCount, 1, __ATOMIC_SEQ_CST);
+#endif
 	}
 	validate();
 }

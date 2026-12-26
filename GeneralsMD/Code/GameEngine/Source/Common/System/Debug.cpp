@@ -45,6 +45,47 @@
 // SYSTEM INCLUDES 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
+#ifndef _WIN32
+
+#include "Common/Debug.h"
+#include <mutex>
+static std::recursive_mutex logMutex;
+static FILE *logFile = nullptr;
+static int logFlags = 0;
+char* TheCurrentIgnoreCrashPtr = nullptr;
+#ifdef ALLOW_DEBUG_UTILS
+void DebugInit(int flags) { std::lock_guard<std::recursive_mutex> lock(logMutex); logFlags=flags; if (!logFile && (flags & DEBUG_FLAG_LOG_TO_FILE)) logFile=fopen("DebugLogFile.txt", "a"); }
+void DebugShutdown() { std::lock_guard<std::recursive_mutex> lock(logMutex); if (logFile) fclose(logFile); logFile=nullptr; }
+int DebugGetFlags() { return logFlags; }
+void DebugSetFlags(int flags) { logFlags=flags; }
+#endif
+static void writeLog(const char *fmt, va_list args) {
+    std::lock_guard<std::recursive_mutex> lock(logMutex);
+    va_list copy; va_copy(copy,args);
+    vfprintf(stderr,fmt,copy); va_end(copy); fflush(stderr);
+    if (logFile) { vfprintf(logFile,fmt,args); fflush(logFile); }
+}
+#ifdef DEBUG_LOGGING
+void DebugLog(const char *fmt, ...) { va_list args; va_start(args,fmt); writeLog(fmt,args); va_end(args); }
+#endif
+#ifdef DEBUG_CRASHING
+void DebugCrash(const char *fmt, ...) { va_list args; va_start(args,fmt); writeLog(fmt,args); va_end(args); abort(); }
+#endif
+void ReleaseCrash(const char *reason) { fprintf(stderr,"%s\n",reason); abort(); }
+void ReleaseCrashLocalized(const AsciiString& title, const AsciiString& msg) { fprintf(stderr,"%s: %s\n",title.str(),msg.str()); abort(); }
+#ifdef DEBUG_PROFILE
+SimpleProfiler::SimpleProfiler() : m_freq(PlatformGetPerfFrequency()), m_startThisSession(0), m_totalThisSession(0), m_totalAllSessions(0), m_numSessions(0) {}
+void SimpleProfiler::start() { m_startThisSession=PlatformGetPerfCounter(); }
+void SimpleProfiler::stop() { if (m_startThisSession) { m_totalThisSession=PlatformGetPerfCounter()-m_startThisSession; m_totalAllSessions+=m_totalThisSession; m_startThisSession=0; ++m_numSessions; } }
+void SimpleProfiler::stopAndLog(const char *msg,int logEvery,int resetEvery) { stop(); if(logEvery>0 && m_numSessions%logEvery==0) DEBUG_LOG(("%s: %f ms\n",msg,getAverageTime())); if(resetEvery>0 && m_numSessions>=resetEvery) { m_numSessions=0; m_totalAllSessions=0; } }
+double SimpleProfiler::getTime() { stop(); return double(m_totalThisSession)*1000.0/m_freq; }
+int SimpleProfiler::getNumSessions() { stop(); return m_numSessions; }
+double SimpleProfiler::getTotalTime() { stop(); return double(m_totalAllSessions)*1000.0/m_freq; }
+double SimpleProfiler::getAverageTime() { return m_numSessions?getTotalTime()/m_numSessions:0.0; }
+#endif
+
+#else
+
 
 // USER INCLUDES 
 #define DEBUG_THREADSAFE
@@ -786,3 +827,5 @@ void ReleaseCrashLocalized(const AsciiString& p, const AsciiString& m)
 
 	_exit(1);
 }
+
+#endif // _WIN32

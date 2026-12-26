@@ -51,7 +51,7 @@ struct VS_FIXEDFILEINFO {
     DWORD dwProductVersionMS, dwProductVersionLS, dwFileFlagsMask, dwFileFlags;
     DWORD dwFileOS, dwFileType, dwFileSubtype, dwFileDateMS, dwFileDateLS;
 };
-struct FILETIME { DWORD dwLowDateTime, dwHighDateTime; };
+
 #endif
 
 // Obtain version information from the specified file.

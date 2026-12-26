@@ -73,6 +73,7 @@ void Dict::DictPair::copyFrom(DictPair* that)
 			this->m_key = that->m_key;
 			*this->asUnicodeString() = *that->asUnicodeString();
 			break;
+	default: break;
 	}
 }
 
@@ -92,6 +93,7 @@ void Dict::DictPair::clear()
 		case DICT_UNICODESTRING:
 			asUnicodeString()->clear();
 			break;
+	default: break;
 	}
 }
 

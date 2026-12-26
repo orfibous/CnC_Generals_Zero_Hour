@@ -26,7 +26,8 @@
 // Author: Matt Campbell, February 2002
 // Description: Quoted-printable encode/decode
 ////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "Common/QuotedPrintable.h"
 
@@ -55,36 +56,14 @@ static int hexDigitToInt(char c)
 // Convert unicode strings into ascii quoted-printable strings
 AsciiString UnicodeStringToQuotedPrintable(UnicodeString original)
 {
-	static char dest[1024];
-	const char *src = (const char *)original.str();
-	int i=0;
-	while ( !(src[0]=='\0' && src[1]=='\0') && i<1021 )
-	{
-		if (!isalnum(*src))
-		{
-			dest[i++] = MAGIC_CHAR;
-			dest[i++] = intToHexDigit((*src)>>4);
-			dest[i++] = intToHexDigit((*src)&0xf);
-		} else
-		{
-			dest[i++] = *src;
-		}
-		src ++;
-		if (!isalnum(*src))
-		{
-			dest[i++] = MAGIC_CHAR;
-			dest[i++] = intToHexDigit((*src)>>4);
-			dest[i++] = intToHexDigit((*src)&0xf);
-		}
-		else
-		{
-			dest[i++] = *src;
-		}
-		src ++;
-	}
-	dest[i] = '\0';
+    const auto bytes=UnicodeWire::encode(original.str());
+    std::string result;
+    for (uint8_t c:bytes) {
+        if (isalnum(c)) result+=char(c);
+        else { result+=MAGIC_CHAR; result+=intToHexDigit(c>>4); result+=intToHexDigit(c&15); }
+    }
+    return AsciiString(result.c_str());
 
-	return dest;
 }
 
 // Convert ascii strings into ascii quoted-printable strings
@@ -114,53 +93,19 @@ AsciiString AsciiStringToQuotedPrintable(AsciiString original)
 // Convert ascii quoted-printable strings into unicode strings
 UnicodeString QuotedPrintableToUnicodeString(AsciiString original)
 {
-	static unsigned short dest[1024];
-	int i=0;
+    std::vector<uint8_t> bytes;
+    const auto *src=reinterpret_cast<const unsigned char*>(original.str());
+    while (*src) {
+        uint8_t c=*src++;
+        if (c==MAGIC_CHAR) {
+            if (!src[0] || !src[1]) break;
+            c=uint8_t((hexDigitToInt(src[0])<<4)|hexDigitToInt(src[1])); src+=2;
+        }
+        bytes.push_back(c);
+    }
+    if (bytes.size()%2) bytes.push_back(0);
+    return UnicodeString(UnicodeWire::decode(bytes.data(),bytes.size()).c_str());
 
-	unsigned char *c = (unsigned char *)dest;
-	const unsigned char *src = (const unsigned char *)original.str();
-
-	while (*src && i<1023)
-	{
-		if (*src == MAGIC_CHAR)
-		{
-			if (src[1] == '\0')
-			{
-				// string ends with MAGIC_CHAR
-				break;
-			}
-			*c = hexDigitToInt(src[1]);
-			src++;
-			if (src[1] != '\0')
-			{
-				*c = *c<<4;
-				*c = *c | hexDigitToInt(src[1]);
-				src++;
-			}
-		}
-		else
-		{
-			*c = *src;
-		}
-		src++;
-		c++;
-	}
-
-	// Fixup odd-length strings
-	if ((c-(unsigned char *)dest)%2)
-	{
-		// OK
-	}
-	else
-	{
-		*c = '\0';
-		c++;
-	}
-
-	*c = 0;
-
-	UnicodeString out(dest);
-	return out;
 }
 
 // Convert ascii quoted-printable strings into ascii strings

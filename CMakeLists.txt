@@ -17,6 +17,8 @@ option(CNC_BUILD_GENERALS "Enable base Generals (Generals) targets" OFF)
 option(CNC_BUILD_TOOLS "Enable auxiliary tools under Code/Tools" OFF)
 option(CNC_BUILD_PORTABLE_MODULES "Build already-portable core modules (e.g. EAC compression)" ON)
 
+option(CNC_BUILD_GAMEENGINE "Build Zero Hour headless GameEngine" ON)
+
 option(CNC_BUILD_WWVEGAS "Build Zero Hour WWVegas runtime libraries" ON)
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
@@ -89,6 +91,10 @@ function(cnc_add_game_tree prefix root_dir)
 
     if(CNC_BUILD_WWVEGAS AND prefix STREQUAL "zh")
         include(WWVegas)
+    endif()
+
+    if(CNC_BUILD_GAMEENGINE AND prefix STREQUAL "zh")
+        include(GameEngine)
     endif()
 
     # Future porting stages (uncomment and implement incrementally):

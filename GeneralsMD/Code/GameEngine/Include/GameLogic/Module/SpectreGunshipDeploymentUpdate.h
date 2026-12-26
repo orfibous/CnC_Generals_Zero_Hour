@@ -42,7 +42,7 @@ class ParticleSystem;
 class FXList;
 class AudioEventRTS;
 enum ParticleSystemID;
-enum ScienceType;
+enum ScienceType : int;
 
 //#define MAX_OUTER_NODES 16
 

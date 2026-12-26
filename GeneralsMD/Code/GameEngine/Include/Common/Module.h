@@ -42,7 +42,7 @@
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 enum TimeOfDay;
-enum StaticGameLODLevel;
+enum StaticGameLODLevel : int;
 class Drawable;
 class Object;
 class Player;
@@ -55,7 +55,7 @@ struct FieldParse;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-enum ModuleType 
+enum ModuleType : int
 {
 	MODULETYPE_BEHAVIOR = 0,
 

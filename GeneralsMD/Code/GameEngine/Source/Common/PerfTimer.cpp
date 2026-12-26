@@ -37,6 +37,10 @@
 
 __forceinline void ProfileGetTime(__int64 &t)
 {
+#ifndef _WIN32
+ t = PlatformGetPerfCounter();
+#else
+
   _asm
   {
     mov ecx,[t]
@@ -48,6 +52,7 @@ __forceinline void ProfileGetTime(__int64 &t)
     pop edx
     pop eax
   };
+#endif
 }
 
 #ifdef _INTERNAL
@@ -79,7 +84,11 @@ void GetPrecisionTimerTicksPerSec(Int64* t)
 //-------------------------------------------------------------------------------------------------
 void InitPrecisionTimer()
 {
-#ifdef HOFFESOMMER_REPLACEMENT_CODE
+#ifndef _WIN32
+ s_ticksPerSec = PlatformGetPerfFrequency();
+ s_ticksPerMSec = double(s_ticksPerSec) / 1000.0;
+ s_ticksPerUSec = double(s_ticksPerSec) / 1000000.0;
+#elif defined(HOFFESOMMER_REPLACEMENT_CODE)
 
   // measure clock cycles 3 times for 20 msec each
   // then take the 2 counts that are closest, average

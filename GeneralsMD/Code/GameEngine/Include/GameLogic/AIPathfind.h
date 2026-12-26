@@ -38,6 +38,8 @@
 #include "GameLogic/LocomotorSet.h"
 #include "GameLogic/GameLogic.h"
 
+class PathfindCell;
+
 class Bridge;
 class Object;
 class Weapon;

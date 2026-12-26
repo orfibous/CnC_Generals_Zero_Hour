@@ -1491,7 +1491,8 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 				if( TheTerrainLogic->isUnderwater( loc->x, loc->y ) )
 					return FALSE;
 			}
-		}
+		default: break;
+	}
 
 		// Last check is shroudedness, if it is cared about
 		switch( spTemplate->getSpecialPowerType() )
@@ -1572,7 +1573,8 @@ Bool ActionManager::canDoSpecialPowerAtLocation( const Object *obj, const Coord3
 			case SPECIAL_CASH_BOUNTY:
 			case SPECIAL_CHANGE_BATTLE_PLANS:
 				return false;
-		}
+		default: break;
+	}
 	}
 	return false;
 }
@@ -1834,7 +1836,8 @@ Bool ActionManager::canDoSpecialPowerAtObject( const Object *obj, const Object *
 				}
 				break;
 			}
-		}
+		default: break;
+	}
 	}
 	return false;
 }
@@ -1925,7 +1928,8 @@ Bool ActionManager::canDoSpecialPower( const Object *obj, const SpecialPowerTemp
 			case SPECIAL_LAUNCH_BAIKONUR_ROCKET:
 				//Detonate's any existing charges
 				return true;
-		}
+		default: break;
+	}
 	}
 	return false;
 }

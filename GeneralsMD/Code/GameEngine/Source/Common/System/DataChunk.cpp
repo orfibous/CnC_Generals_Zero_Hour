@@ -26,7 +26,8 @@
 // Implementation of Data Chunk save/load system
 // Author: Michael S. Booth, October 2000
 
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "stdlib.h"
 #include "string.h"
@@ -363,9 +364,11 @@ void DataChunkOutput::writeAsciiString( const AsciiString& theString )
 
 void DataChunkOutput::writeUnicodeString( UnicodeString theString ) 
 { 
-	UnsignedShort len = theString.getLength();
-	::fwrite( (const char *)&len, sizeof(UnsignedShort) , 1, m_tmp_file );
-	::fwrite( theString.str(), len*sizeof(WideChar) , 1, m_tmp_file ); 
+	auto bytes=UnicodeWire::encode(theString.str());
+    if (bytes.size()/2>UINT16_MAX) throw ERROR_OUT_OF_MEMORY;
+    UnsignedShort len=static_cast<UnsignedShort>(bytes.size()/2);
+    ::fwrite(&len,sizeof(len),1,m_tmp_file);
+    if (len) ::fwrite(bytes.data(),bytes.size(),1,m_tmp_file); 
 }
 
 void DataChunkOutput::writeNameKey( const NameKeyType key ) 
@@ -796,7 +799,7 @@ DataChunkVersionType DataChunkInput::getChunkVersion( void )
 	{
 		// TODO: Throw exception
 		DEBUG_CRASH(("Bad."));
-		return NULL;
+		return 0;
 	}
 
 	return m_chunkStack->version;
@@ -809,7 +812,7 @@ UnsignedInt DataChunkInput::getChunkDataSize( void )
 	{
 		// TODO: Throw exception
 		DEBUG_CRASH(("Bad."));
-		return NULL;
+		return 0;
 	}
 
 	return m_chunkStack->dataSize;
@@ -823,7 +826,7 @@ UnsignedInt DataChunkInput::getChunkDataSizeLeft( void )
 	{
 		// TODO: Throw exception
 		DEBUG_CRASH(("Bad."));
-		return NULL;
+		return 0;
 	}
 
 	return m_chunkStack->dataLeft;
@@ -974,15 +977,12 @@ UnicodeString DataChunkInput::readUnicodeString(void)
 	DEBUG_ASSERTCRASH(m_chunkStack->dataLeft>=sizeof(UnsignedShort), ("Read past end of chunk."));
 	m_file->read( &len, sizeof(UnsignedShort) );
 	decrementDataLeft( sizeof(UnsignedShort) );
-	DEBUG_ASSERTCRASH(m_chunkStack->dataLeft>=len, ("Read past end of chunk."));
-	UnicodeString theString;
-	if (len>0) {
-		WideChar *str = theString.getBufferForRead(len);
-		m_file->read( (char*)str, len*sizeof(WideChar) );
-		decrementDataLeft( len*sizeof(WideChar) );
-		// add null delimiter to string.  Note that getBufferForRead allocates space for terminating null.
-		str[len] = '\000';
-	}
+    const Int byteCount=Int(len)*2;
+    DEBUG_ASSERTCRASH(m_chunkStack->dataLeft>=byteCount,("Read past end of chunk."));
+    std::vector<uint8_t> bytes(byteCount);
+    if (byteCount) m_file->read(bytes.data(),byteCount);
+    decrementDataLeft(byteCount);
+    UnicodeString theString(UnicodeWire::decode(bytes.data(),bytes.size()).c_str());
 
 	return theString; 
 }

@@ -87,7 +87,7 @@ typedef char TCHAR;
 #ifndef _cdecl
 #define _cdecl
 #endif
-inline int _wcsicmp(const wchar_t *a, const wchar_t *b) { return wcscasecmp(a, b); }
+
 inline wchar_t *_wcslwr(wchar_t *s) { for (wchar_t *p=s; *p; ++p) *p=towlower(*p); return s; }
 inline wchar_t *_wcsupr(wchar_t *s) { for (wchar_t *p=s; *p; ++p) *p=towupper(*p); return s; }
 #endif

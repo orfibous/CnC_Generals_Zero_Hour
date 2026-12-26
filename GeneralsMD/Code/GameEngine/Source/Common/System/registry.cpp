@@ -36,6 +36,31 @@
 //#pragma MESSAGE("************************************** WARNING, optimization disabled for debugging purposes")
 #endif
 
+#ifndef _WIN32
+#include "WWLib/registry.h"
+static AsciiString registryPath(AsciiString path, bool base=false) {
+    AsciiString full=base?"SOFTWARE\\Electronic Arts\\EA Games\\Generals":"SOFTWARE\\Electronic Arts\\EA Games\\Command and Conquer Generals Zero Hour";
+    full.concat(path); return full;
+}
+static Bool readString(AsciiString path,AsciiString key,AsciiString& val) {
+    RegistryClass registry(path.str(),false);
+    if (!registry.Is_Valid()) return false;
+    const char sentinel[]="\x01missing\x01";
+    StringClass result;
+    registry.Get_String(key.str(), result, sentinel);
+    if (strcmp(result.Peek_Buffer(),sentinel)==0) return false;
+    val=result.Peek_Buffer(); return true;
+}
+Bool GetStringFromGeneralsRegistry(AsciiString path,AsciiString key,AsciiString& val) { return readString(registryPath(path,true),key,val); }
+Bool GetStringFromRegistry(AsciiString path,AsciiString key,AsciiString& val) { return readString(registryPath(path),key,val); }
+Bool GetUnsignedIntFromRegistry(AsciiString path,AsciiString key,UnsignedInt& val) {
+    AsciiString text;
+    if(!GetStringFromRegistry(path,key,text)) return false;
+    char* end=nullptr; unsigned long n=strtoul(text.str(),&end,0);
+    if(end==text.str() || *end || n>UINT32_MAX) return false;
+    val=static_cast<UnsignedInt>(n); return true;
+}
+#else
 Bool  getStringFromRegistry(HKEY root, AsciiString path, AsciiString key, AsciiString& val)
 {
 	HKEY handle;
@@ -159,6 +184,8 @@ Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& 
 
 	return getUnsignedIntFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val);
 }
+
+#endif
 
 AsciiString GetRegistryLanguage(void)
 {

@@ -30,7 +30,10 @@
 //#pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#ifndef _WIN32
+#include <filesystem>
+#endif	// This must go first in EVERY cpp file in the GameEngine
 
 #define DEFINE_TERRAIN_LOD_NAMES
 #define DEFINE_TIME_OF_DAY_NAMES
@@ -1039,7 +1042,11 @@ GlobalData::GlobalData()
 	m_shouldUpdateTGAToDDS = FALSE;
 	
 	// Default DoubleClickTime to System double click time.
-	m_doubleClickTimeMS = GetDoubleClickTime(); // Note: This is actual MS, not frames.
+	#ifdef _WIN32
+	m_doubleClickTimeMS = GetDoubleClickTime();
+#else
+	m_doubleClickTimeMS = 500;
+#endif // Note: This is actual MS, not frames.
 	
 #ifdef DUMP_PERF_STATS
 	m_dumpPerformanceStatistics = FALSE;
@@ -1053,6 +1060,15 @@ GlobalData::GlobalData()
 
   // Set user data directory based on registry settings instead of INI parameters. This allows us to 
   // localize the leaf name.
+#ifndef _WIN32
+  const char *xdgData=getenv("XDG_DATA_HOME");
+  const char *home=getenv("HOME");
+  std::filesystem::path userData = (xdgData && *xdgData) ? std::filesystem::path(xdgData) : std::filesystem::path(home ? home : ".") / ".local/share";
+  userData /= "CnCGeneralsZeroHour";
+  std::error_code ec;
+  std::filesystem::create_directories(userData,ec);
+  m_userDataDir = (userData.string()+"/").c_str();
+#else
   char temp[_MAX_PATH + 1];
   if (::SHGetSpecialFolderPath(NULL, temp, CSIDL_PERSONAL, true))
   {
@@ -1078,6 +1094,8 @@ GlobalData::GlobalData()
     m_userDataDir = myDocumentsDirectory;
   }
 	
+#endif
+
 	//-allAdvice feature
 	//m_allAdvice = FALSE;
 

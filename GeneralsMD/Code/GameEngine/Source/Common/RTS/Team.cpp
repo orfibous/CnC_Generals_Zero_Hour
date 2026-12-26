@@ -1171,7 +1171,8 @@ Bool TeamPrototype::evaluateProductionCondition(void)
 					return false;
 				}
 				break;
-		}
+		default: break;
+	}
 
 		// Make a copy of the script locally, just for paranoia's sake.  We can't be sure
 		// exactly what order the teams & scripts will get reset, so be safe.

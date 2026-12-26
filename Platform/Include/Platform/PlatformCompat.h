@@ -12,6 +12,12 @@
 #include <stdio.h>
 #include <string.h>
 #include <strings.h>
+#include <wchar.h>
+#include <stdarg.h>
+#include <unistd.h>
+#include <sys/stat.h>
+#include <time.h>
+#include <errno.h>
 
 #ifndef __cdecl
 #define __cdecl
@@ -65,6 +71,41 @@ typedef void *HWND;
 typedef void *HINSTANCE;
 typedef void *HMODULE;
 typedef int32_t HRESULT;
+typedef intptr_t LPARAM;
+typedef uintptr_t WPARAM;
+typedef intptr_t LRESULT;
+struct EXCEPTION_POINTERS;
+typedef struct { WORD wYear, wMonth, wDayOfWeek, wDay, wHour, wMinute, wSecond, wMilliseconds; } SYSTEMTIME;
+typedef struct FILETIME { DWORD dwLowDateTime, dwHighDateTime; } FILETIME;
+typedef union { struct { DWORD LowPart; LONG HighPart; }; int64_t QuadPart; } LARGE_INTEGER;
+typedef union { struct { DWORD LowPart; DWORD HighPart; }; uint64_t QuadPart; } ULARGE_INTEGER;
+typedef struct { LONG x, y; } POINT;
+typedef struct { LONG left, top, right, bottom; } RECT;
+#define _MAX_PATH MAX_PATH
+#include <fcntl.h>
+#define _close close
+#define _open open
+#define _read read
+#define _write write
+#define _lseek lseek
+#define _O_CREAT O_CREAT
+#define _O_TRUNC O_TRUNC
+#define _O_APPEND O_APPEND
+#define _O_TEXT 0
+#define _O_BINARY 0
+#define _O_RDWR O_RDWR
+#define _O_WRONLY O_WRONLY
+#define _O_RDONLY O_RDONLY
+#define _access access
+#define _S_IREAD S_IREAD
+#define _S_IWRITE S_IWRITE
+#define _stat stat
+#define _S_IFDIR S_IFDIR
+#define _S_IFREG S_IFREG
+#define _isnan isnan
+#define __max(a,b) ((a) > (b) ? (a) : (b))
+#define __min(a,b) ((a) < (b) ? (a) : (b))
+
 
 #ifndef MAX_PATH
 #define MAX_PATH 260
@@ -82,6 +123,10 @@ static_assert(sizeof(int64_t) == 8, "int64_t must be 64-bit");
 static_assert(sizeof(long long) == 8, "__int64 requires 64-bit long long");
 extern "C" {
 #endif
+
+static inline int _wcsicmp(const wchar_t *a, const wchar_t *b) { return wcscasecmp(a, b); }
+static inline int _wcsnicmp(const wchar_t *a, const wchar_t *b, size_t n) { return wcsncasecmp(a, b, n); }
+static inline int _vsnwprintf(wchar_t *buf, size_t n, const wchar_t *fmt, va_list args) { return vswprintf(buf, n, fmt, args); }
 
 static inline int stricmp(const char *left, const char *right)
 {
@@ -198,6 +243,36 @@ static inline char *_strupr(char *text)
 static inline void ZeroMemory(void *destination, size_t length)
 {
     memset(destination, 0, length);
+}
+
+#define MAX_COMPUTERNAME_LENGTH 255
+static inline BOOL GetComputerName(char *buf,DWORD *n) {
+    if (!n || !*n || gethostname(buf,*n)!=0) return 0;
+    buf[*n-1]=0; *n=(DWORD)strlen(buf); return 1;
+}
+BOOL CopyFile(const char *src,const char *dst,BOOL failIfExists);
+BOOL DeleteFile(const char *path);
+BOOL CreateDirectory(const char *path,void *security);
+
+static inline void CopyMemory(void *d, const void *s, size_t n) { memcpy(d, s, n); }
+static inline void MoveMemory(void *d, const void *s, size_t n) { memmove(d, s, n); }
+static inline DWORD GetModuleFileName(HMODULE module, char *buf, DWORD size) {
+    (void)module;
+    if (!size) return 0;
+    ssize_t n = readlink("/proc/self/exe", buf, size - 1);
+    if (n < 0) { buf[0] = 0; return 0; }
+    buf[n] = 0; return (DWORD)n;
+}
+static inline void GetLocalTime(SYSTEMTIME *s) {
+    struct timespec ts; struct tm t;
+    clock_gettime(CLOCK_REALTIME, &ts); localtime_r(&ts.tv_sec, &t);
+    s->wYear=t.tm_year+1900; s->wMonth=t.tm_mon+1; s->wDayOfWeek=t.tm_wday;
+    s->wDay=t.tm_mday; s->wHour=t.tm_hour; s->wMinute=t.tm_min;
+    s->wSecond=t.tm_sec; s->wMilliseconds=ts.tv_nsec/1000000;
+}
+static inline void Sleep(DWORD ms) {
+    struct timespec ts = {(time_t)(ms / 1000), (long)(ms % 1000) * 1000000};
+    while (nanosleep(&ts, &ts) != 0 && errno == EINTR) {}
 }
 
 // All timers share a thread-safe epoch established on the first timer call.

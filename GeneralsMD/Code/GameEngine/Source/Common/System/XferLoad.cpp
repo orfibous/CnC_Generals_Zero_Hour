@@ -28,7 +28,8 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file in the GameEngine
 #include "Common/Debug.h"
 #include "Common/GameState.h"
 #include "Common/Snapshot.h"
@@ -224,16 +225,10 @@ void XferLoad::xferUnicodeString( UnicodeString *unicodeStringData )
 	UnsignedByte len;
 	xferUnsignedByte( &len );
 
-	// read all the string data
-	const Int MAX_XFER_LOAD_STRING_BUFFER = 1024;
-	static WideChar buffer[ MAX_XFER_LOAD_STRING_BUFFER ];
-
-	if( len > 0 )
-		xferUser( buffer, sizeof( WideChar ) * len );
-	buffer[ len ] = 0;  // terminate
-
-	// save into unicode string
-	unicodeStringData->set( buffer );
+    std::vector<uint8_t> bytes(size_t(len)*2);
+    if (len) xferUser(bytes.data(),bytes.size());
+    auto text=UnicodeWire::decode(bytes.data(),bytes.size());
+    unicodeStringData->set(text.c_str());
 
 }  // end xferUnicodeString
 
