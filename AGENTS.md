@@ -136,13 +136,16 @@ Keep these concrete codebase issues in mind when porting any module:
 
 ## Phased Porting Roadmap
 
+See [docs/LINUX_MIGRATION_PLAN.md](docs/LINUX_MIGRATION_PLAN.md) for the full codebase audit, subsystem-by-subsystem replacement details, and phase exit gates.
+
 - **Phase 0 (Complete):** Repository setup, CMake + Ninja + presets (`GCC` & `Clang`), EAC compression codecs (`zh_compression_eac` / `gen_compression_eac`) building cleanly on Linux x86_64.
-- **Phase 1 — Foundation & Portability Layer:** Port `BaseType.h`, `PreRTS.h`, `STLTypedefs.h` (STLport -> C++17 STL), `Compression` (EAC + system `ZLIB`), and add a Linux platform compatibility header.
+- **Phase 1 — Foundation & Portability Layer:** Normalize backslash & case-mismatched includes, port `BaseType.h`, `PreRTS.h`, `STLTypedefs.h` (STLport -> C++17 STL), `Compression` (EAC + system `ZLIB`), and add a Linux platform compatibility header.
 - **Phase 2 — Core `WWVegas` Libraries:** Port `WWDebug`, `WWLib`, `WWMath`, `WWSaveLoad`, `Wwutil` (replacing Win32 file/thread/time calls and x86 `__asm`).
 - **Phase 3 — Headless `GameEngine`:** Compile `Common`, `GameLogic`, `GameNetwork` (with GameSpy/WOLBrowser stubbed), and `GameClient` interfaces on Linux.
 - **Phase 4 — `LinuxDevice` & Entry Point:** Implement Linux equivalents of `Win32Device` (SDL window/input, POSIX local & `.BIG` filesystem), `OpenALAudioDevice`, `FFmpegVideoDevice` (or stub), and POSIX `main()`.
-- **Phase 5 — Renderer (`WW3D2` & `W3DDevice`):** Replace Direct3D 8 (`dx8wrapper`, vertex/index buffers, textures, fixed-function/shader pipeline) with OpenGL/Vulkan/SDL_gpu.
+- **Phase 5 — Renderer (`WW3D2` & `W3DDevice`):** Replace Direct3D 8 (`dx8wrapper`, vertex/index buffers, textures, fixed-function/shader pipeline) with OpenGL/Vulkan/SDL_gpu and FreeType 2 font rendering.
 - **Phase 6 — Bring-Up & Parity:** Boot Zero Hour with real game assets in `GeneralsMD/Run/`, verify menus/skirmish/campaign/audio/input, then propagate portable changes to `Generals/`.
+- **Phase 7 — 4K / Widescreen & Modern Graphics Settings (Faithful):** Native 4K/widescreen mode enumeration (removing the 4:3 lock), Hor+ camera FOV, high-DPI UI/font/cursor scaling, borderless fullscreen, MSAA, anisotropic filtering, VSync, scaled shadow/water targets, and modern GPU LOD detection without altering gameplay or art direction.
 
 ---
 
