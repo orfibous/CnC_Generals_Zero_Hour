@@ -30,5 +30,6 @@ CMakeUserPresets.json
 *.log
 DebugLogFile.txt
 Perf.txt
+asset_report.txt
 Generals/Run/Data/
 GeneralsMD/Run/Data/
