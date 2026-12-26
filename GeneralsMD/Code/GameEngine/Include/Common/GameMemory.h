@@ -817,7 +817,7 @@ extern Bool isMemoryManagerOfficiallyInited();
 
 	(Note: this function is actually not externally visible, but is documented here for clarity.)
 */
-/* extern void preMainInitMemoryManager(); */
+extern void preMainInitMemoryManager();
 
 /**
 	Shut down the memory manager. Throw away TheMemoryPoolFactory and 

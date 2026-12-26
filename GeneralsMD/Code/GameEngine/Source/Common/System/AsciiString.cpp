@@ -137,6 +137,9 @@ void AsciiString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveData
 	if (minBytes > MAX_LEN)
 		throw ERROR_OUT_OF_MEMORY;
 
+	if (TheDynamicMemoryAllocator == NULL)
+		preMainInitMemoryManager();
+
 	int actualBytes = TheDynamicMemoryAllocator->getActualAllocationSize(minBytes);
 	AsciiStringData* newData = (AsciiStringData*)TheDynamicMemoryAllocator->allocateBytesDoNotZero(actualBytes, "STR_AsciiString::ensureUniqueBufferOfSize");
 	newData->m_refCount = 1;

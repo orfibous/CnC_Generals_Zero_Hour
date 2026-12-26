@@ -19,6 +19,9 @@ endif()
 
 if(PkgConfig_FOUND)
     pkg_check_modules(FFMPEG QUIET IMPORTED_TARGET libavcodec libavformat libavutil libswresample)
+    pkg_check_modules(FREETYPE QUIET IMPORTED_TARGET freetype2)
+    pkg_check_modules(FONTCONFIG QUIET IMPORTED_TARGET fontconfig)
+    pkg_check_modules(EPOXY QUIET IMPORTED_TARGET epoxy)
 endif()
 
 # Common interface target for Linux porting flags

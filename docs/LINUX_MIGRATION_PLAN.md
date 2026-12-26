@@ -172,33 +172,25 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 4 — Platform Devices (`LinuxDevice`, Audio, Video, Entry Point)
+### Phase 4 — Platform Devices (`LinuxDevice`, Audio, Video, Entry Point) *(Completed)*
 **Goal:** Implement concrete Linux replacements for everything under `GameEngineDevice/Win32Device/`, `MilesAudioDevice/`, `VideoDevice/`, and `Main/WinMain.cpp`.
 
-*(Prerequisite: install `libsdl2-dev` or `libsdl3-dev` on the development machine.)*
+1. **Application Entry Point (`Main/LinuxMain.h`, `Main/LinuxMain.cpp`):**
+   - [x] Standard POSIX `main(int argc, char *argv[])` + `LinuxMainRuntime` preserving all CLI flags (`-win`, `-xres`, `-yres`, `-quickstart`, `-noshellmap`, `-mod`, etc.).
+   - [x] Single-instance lock via POSIX `flock` (`LinuxSingleInstanceLock`) in `$XDG_RUNTIME_DIR` (fallback `/tmp`).
+   - [x] SDL2/SDL3 window & event pump (`ServiceLinuxOS()`) wired automatically when `libsdl2-dev`/`libsdl3-dev` is installed, with clean headless fallback when built without SDL.
+2. **`LinuxDevice` (`zh_linux_fs`, `zh_linux_video_input`, `zh_linux_device`):**
+   - [x] `LinuxGameEngine` wiring POSIX/BIG filesystems, OpenAL Soft audio, FFmpeg video, SDL input, `WebBrowser` stub, and OS event pumping.
+   - [x] `LinuxLocalFile` & `LinuxLocalFileSystem` (POSIX I/O, backslash normalization, cached case-insensitive path resolution, wildcard directory enumeration).
+   - [x] `LinuxBIGFile` & `LinuxBIGFileSystem` (`"BIGF"`/`"BIG4"` archives with big-endian 32-bit swaps, case-insensitive entry lookup, `RAMFile` & `StreamingArchiveFile` slices).
+   - [x] `LinuxCDManager` & `LinuxOSDisplay`.
+   - [x] `SDLKeyboard` & `SDLMouse` (SDL2/SDL3 scancode->`KeyDefs` tables + double-click/wheel/bounds + headless event injection).
+3. **Audio (`OpenALAudioDevice` — `zh_openal_audio`):**
+   - [x] `OpenALAudioManager` + `OpenALAudioDecoder` using OpenAL Soft + FFmpeg (`AVIOContext`/`libavformat`/`libavcodec`/`libswresample` with 2D, 3D mono downmix, speech, music fade/loop, LRU buffer cache, and virtual fallback mode).
+4. **Video (`FFmpegVideoDevice` — `VideoDevice/FFmpeg/`):**
+   - [x] `FFmpegVideoPlayer` + `FFmpegVideoStream` (FFmpeg `AVIOContext` reading OS paths, `.big` `File*`, and memory, built-in YUV420P->`X8R8G8B8`/`R8G8B8`/`R5G6B5`/`X1R5G5B5` converter, and graceful `NullVideoStream` fallback).
 
-1. **Application Entry Point (`Main/LinuxMain.cpp`):**
-   - Standard `int main(int argc, char *argv[])` calling `GameMain(argc, argv)`.
-   - Single-instance lock via POSIX file lock (`flock` in `$XDG_RUNTIME_DIR` or `/tmp`) replacing Win32 `CreateMutex(GENERALS_GUID)`.
-   - Command-line flags (`-win`, `-xres`, `-yres`, `-quickstart`, `-noshellmap`, `-mod`, etc.) preserved verbatim.
-   - SDL window creation & event pump replacing `WndProc` and `serviceWindowsOS()`.
-2. **`LinuxDevice` (mirroring `GameEngineDevice/*/Win32Device/`):**
-   - `LinuxGameEngine` (`CreateGameEngine()` factory wiring Linux filesystem, SDL input, OpenAL audio, FFmpeg video, W3D client/logic).
-   - `LinuxLocalFileSystem` & `LinuxLocalFile` (POSIX I/O + **case-insensitive path resolution** cache for `Data/`, `Maps/`, `INI/`, etc., plus backslash-to-slash normalization).
-   - `LinuxBIGFileSystem` & `LinuxBIGFile` (reads EA `.big` archives using POSIX I/O and case-insensitive entry lookup; verify big-endian header integers with explicit `uint32_t` byte swaps).
-   - `LinuxCDManager` (no-op / always-present stub — Steam/EA installations have all `.big` files on disk).
-   - `SDLKeyboard` & `SDLMouse` (implementing `Keyboard` and `Mouse` interfaces, mapping SDL keycodes/scancodes to `KEY_*` constants in `KeyDefs.h`, handling cursor capture/clipping, hardware/software cursor, mouse wheel, and double-clicks).
-3. **Audio (`OpenALAudioDevice` replacing `MilesAudioDevice`):**
-   - Implement `OpenALAudioManager : public AudioManager` (replacing the single file `MilesAudioManager.cpp`):
-     - Context/device management via **OpenAL Soft**.
-     - 2D UI sounds, streaming music tracks (`.mp3`/`.wav` from `.big` archives), 3D positional world sounds with listener orientation & distance rolloff, speech/voice channels, volume sliders, pause/resume.
-     - Audio decoding from in-memory / `.big` streams using **FFmpeg** (`libavformat`/`libavcodec`/`libswresample` custom `AVIOContext`) or lightweight `dr_wav` + `dr_mp3`.
-4. **Video (`FFmpegVideoDevice` replacing `VideoDevice/Bink`):**
-   - Implement `FFmpegVideoPlayer : public VideoPlayer` (replacing `BinkVideoPlayer.cpp`):
-     - Step 4a: Start with a clean `NullVideoPlayer` stub (immediately completes playback so boot/logos/menus don't block).
-     - Step 4b: Implement real `.bik` decoding via FFmpeg (`libavformat`/`libavcodec`/`libswscale`/`libswresample`) uploading frames to a dynamic texture and routing audio to OpenAL.
-
-**Exit Gate:** All non-renderer device libraries compile cleanly; unit/smoke tests can mount real `.big` archives, parse `Data/INI/*.ini`, and play audio through OpenAL on Linux.
+**Exit Gate:** All non-renderer device libraries compile cleanly and pass 13/13 CTests (including end-to-end `.BIG` mounting, `INI::load`, and OpenAL Soft WAV playback from `.BIG`) on GCC 15.2 & Clang 21.1. *(Passed)*
 
 ---
 

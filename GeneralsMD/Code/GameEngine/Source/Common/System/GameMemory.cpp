@@ -225,7 +225,7 @@ static void memset32(void* ptr, Int value, Int bytesToFill);
 static void doStackDumpOutput(const char* m);
 static void doStackDump(void **stacktrace, int size);
 #endif
-static void preMainInitMemoryManager();
+void preMainInitMemoryManager();
 
 // ----------------------------------------------------------------------------
 // PRIVATE FUNCTIONS 
@@ -3533,7 +3533,7 @@ Bool isMemoryManagerOfficiallyInited()
 	This is only called if memory is allocated prior to the normal call to initMemoryManager
 	(generally via a static C++ ctor).
 */
-static void preMainInitMemoryManager()
+void preMainInitMemoryManager()
 {
 	if (TheMemoryPoolFactory == NULL)
 	{

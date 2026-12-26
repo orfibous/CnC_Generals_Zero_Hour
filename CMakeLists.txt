@@ -95,6 +95,18 @@ function(cnc_add_game_tree prefix root_dir)
 
     if(CNC_BUILD_GAMEENGINE AND prefix STREQUAL "zh")
         include(GameEngine)
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LinuxDeviceFS.cmake")
+            include(LinuxDeviceFS)
+        endif()
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/OpenALAudioDevice.cmake")
+            include(OpenALAudioDevice)
+        endif()
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LinuxDeviceVideoInput.cmake")
+            include(LinuxDeviceVideoInput)
+        endif()
+        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LinuxDevice.cmake")
+            include(LinuxDevice)
+        endif()
     endif()
 
     # Future porting stages (uncomment and implement incrementally):

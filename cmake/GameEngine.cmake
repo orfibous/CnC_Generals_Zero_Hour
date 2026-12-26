@@ -168,9 +168,6 @@ endif()
 if(TARGET ${prefix}_gameengine_logic AND TARGET ${prefix}_gameengine_client AND TARGET ${prefix}_gameengine_network)
     add_library(${prefix}_gameengine INTERFACE)
     target_link_libraries(${prefix}_gameengine INTERFACE
-        ${prefix}_gameengine_client
-        ${prefix}_gameengine_logic
-        ${prefix}_gameengine_network
-        ${prefix}_gameengine_common
+        "$<LINK_GROUP:RESCAN,${prefix}_gameengine_client,${prefix}_gameengine_logic,${prefix}_gameengine_network,${prefix}_gameengine_common,${prefix}_compression,${prefix}_compression_eac,${prefix}_wwutil,${prefix}_wwsaveload,${prefix}_wwmath,${prefix}_wwlib,${prefix}_wwdebug,cnc_platform>"
     )
 endif()
