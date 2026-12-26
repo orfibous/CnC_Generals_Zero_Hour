@@ -139,7 +139,7 @@ Keep these concrete codebase issues in mind when porting any module:
 See [docs/LINUX_MIGRATION_PLAN.md](docs/LINUX_MIGRATION_PLAN.md) for the full codebase audit, subsystem-by-subsystem replacement details, and phase exit gates.
 
 - **Phase 0 (Complete):** Repository setup, CMake + Ninja + presets (`GCC` & `Clang`), EAC compression codecs (`zh_compression_eac` / `gen_compression_eac`) building cleanly on Linux x86_64.
-- **Phase 1 — Foundation & Portability Layer:** Normalize backslash & case-mismatched includes, port `BaseType.h`, `PreRTS.h`, `STLTypedefs.h` (STLport -> C++17 STL), `Compression` (EAC + system `ZLIB`), and add a Linux platform compatibility header.
+- **Phase 1 (Complete) — Foundation & Portability Layer:** Normalized backslash & case-mismatched includes (`scripts/check_includes.py`), added `Platform/PlatformCompat.h` (`cnc_platform`), ported `BaseType.h`, `PreRTS.h`, `STLTypedefs.h` (STLport -> C++17 STL), wired `Compression` (`zh_compression` / `gen_compression` with EAC + system `ZLIB`), and added CTest verification.
 - **Phase 2 — Core `WWVegas` Libraries:** Port `WWDebug`, `WWLib`, `WWMath`, `WWSaveLoad`, `Wwutil` (replacing Win32 file/thread/time calls and x86 `__asm`).
 - **Phase 3 — Headless `GameEngine`:** Compile `Common`, `GameLogic`, `GameNetwork` (with GameSpy/WOLBrowser stubbed), and `GameClient` interfaces on Linux.
 - **Phase 4 — `LinuxDevice` & Entry Point:** Implement Linux equivalents of `Win32Device` (SDL window/input, POSIX local & `.BIG` filesystem), `OpenALAudioDevice`, `FFmpegVideoDevice` (or stub), and POSIX `main()`.

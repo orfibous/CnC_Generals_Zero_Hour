@@ -49,7 +49,9 @@
 
 //-----------------------------------------------------------------------------
 // srj sez: this must come first, first, first.
+#ifdef _MSC_VER
 #define _STLP_USE_NEWALLOC					1
+#endif
 //#define _STLP_USE_CUSTOM_NEWALLOC		STLSpecialAlloc
 class STLSpecialAlloc;
 
@@ -70,7 +72,8 @@ enum DrawableID;
 
 #include <algorithm>
 #include <bitset>
-#include <hash_map>
+#include <unordered_map>
+#include <string_view>
 #include <list>
 #include <map>
 #include <queue>
@@ -188,12 +191,20 @@ namespace rts
 		}
 	};
 
+    // C-string keys use their contents, matching the legacy STLport behavior.
+    template<> struct hash<const char*>
+    {
+        size_t operator()(const char* text) const
+        {
+            return text ? std::hash<std::string_view>{}(std::string_view(text)) : 0;
+        }
+    };
+
 	template<> struct hash<AsciiString>
 	{
-		size_t operator()(AsciiString ast) const
+		size_t operator()(const AsciiString& ast) const
 		{ 
-			std::hash<const char *> tmp;
-			return tmp((const char *) ast.str());
+			return std::hash<std::string_view>{}(std::string_view(ast.str()));
 		}
 	};
 

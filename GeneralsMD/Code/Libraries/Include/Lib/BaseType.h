@@ -33,7 +33,17 @@
 #define _BASE_TYPE_H_
 
 #include <math.h>
+#if defined(_WIN32) && !(defined(_MSC_VER) && defined(_M_IX86))
+#include <cmath>
+#endif
 #include <string.h>
+
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#include <stdint.h>
+#include <cmath>
+#include <algorithm>
+#include "Platform/PlatformCompat.h"
+#endif
 
 /*
 **	Turn off some unneeded warnings.
@@ -41,6 +51,7 @@
 **	4069, 4200, 4237, 4103, 4001, 4035, 4164. Makes you wonder, eh?
 */
 
+#ifdef _MSC_VER
 // "unreferenced inline function has been removed" Yea, so what?
 #pragma warning(disable : 4514)
 
@@ -82,6 +93,8 @@
 // 'unreferenced local variable'. good thing to know about...
 #pragma warning(error : 4101)
 
+#endif // _MSC_VER
+
 #ifndef PI
 #define PI     3.14159265359f
 #define TWO_PI 6.28318530718f
@@ -97,12 +110,15 @@
 //#define abs(x) (((x) < 0) ? -(x) : (x))
 //#endif
 
+#if defined(_WIN32) && !defined(CNC_PLATFORM_LINUX)
 #ifndef min
 #define min(x,y) (((x)<(y)) ? (x) : (y))
 #endif
 
 #ifndef max
 #define max(x,y) (((x)>(y)) ? (x) : (y))
+#endif
+
 #endif
 
 #ifndef TRUE
@@ -122,19 +138,40 @@
 // Fundamental type definitions
 //--------------------------------------------------------------------
 typedef float							Real;							// 4 bytes 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+typedef int32_t Int;
+typedef uint32_t UnsignedInt;
+typedef int16_t Short;
+typedef uint16_t UnsignedShort;
+#else
 typedef int								Int;							// 4 bytes 
 typedef unsigned int			UnsignedInt;	  	// 4 bytes 
 typedef unsigned short		UnsignedShort;		// 2 bytes 
 typedef short							Short;					  // 2 bytes 
+#endif
 typedef unsigned char			UnsignedByte;			// 1 byte		USED TO BE "Byte"
 typedef char							Byte;							// 1 byte		USED TO BE "SignedByte"
 typedef char							Char;							// 1 byte of text
 typedef bool							Bool;							// 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+typedef int64_t Int64;
+typedef uint64_t UnsignedInt64;
+#else
 // note, the types below should use "long long", but MSVC doesn't support it yet
 typedef __int64						Int64;							// 8 bytes 
 typedef unsigned __int64	UnsignedInt64;	  	// 8 bytes 
 
-#include "Lib/Trig.h"
+#endif
+
+#ifdef __cplusplus
+static_assert(sizeof(Int) == 4, "Int must be 32-bit");
+static_assert(sizeof(UnsignedInt) == 4, "UnsignedInt must be 32-bit");
+static_assert(sizeof(Int64) == 8, "Int64 must be 64-bit");
+static_assert(sizeof(UnsignedInt64) == 8, "UnsignedInt64 must be 64-bit");
+static_assert(sizeof(Real) == 4, "Real must be 32-bit");
+#endif
+
+#include "Lib/trig.h"
 
 //-----------------------------------------------------------------------------
 typedef wchar_t WideChar;  ///< multi-byte character representations
@@ -179,9 +216,10 @@ inline Real deg2rad(Real rad) { return rad * (PI/180); }
 // note, this function depends on the cpu rounding mode, which we set to CHOP every frame, 
 // but apparently tends to be left in unpredictable modes by various system bits of
 // code, so use this function with caution -- it might not round in the way you want.
-__forceinline long fast_float2long_round(float f)
+#if defined(_MSC_VER) && defined(_M_IX86)
+__forceinline Int fast_float2long_round(float f)
 {
-	long i;
+	Int i;
 
 	__asm {
 		fld [f]
@@ -227,6 +265,28 @@ __forceinline float fast_float_ceil(float f)
   return fast_float_trunc(f);
 }
 
+#else
+inline Int fast_float2long_round(float f)
+{
+    return static_cast<Int>(std::lrintf(f));
+}
+
+inline float fast_float_trunc(float f)
+{
+    return std::trunc(f);
+}
+
+inline float fast_float_floor(float f)
+{
+    return std::floor(f);
+}
+
+inline float fast_float_ceil(float f)
+{
+    return std::ceil(f);
+}
+#endif
+
 //-------------------------------------------------------------------------------------------------
 #define REAL_TO_INT(x)						((Int)(fast_float2long_round(fast_float_trunc(x))))
 #define REAL_TO_UNSIGNEDINT(x)		((UnsignedInt)(fast_float2long_round(fast_float_trunc(x))))
@@ -263,8 +323,13 @@ struct RealRange
 	// both ranges
 	void combine( RealRange &other )
 	{
-		lo = min( lo, other.lo );
-		hi = max( hi, other.hi );
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+        lo = std::min(lo, other.lo);
+        hi = std::max(hi, other.hi);
+#else
+        lo = min(lo, other.lo);
+        hi = max(hi, other.hi);
+#endif
 	}
 };
 

@@ -19,6 +19,20 @@ option(CNC_BUILD_PORTABLE_MODULES "Build already-portable core modules (e.g. EAC
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PlatformLinux)
+include(CTest)
+
+target_include_directories(cnc_linux_common INTERFACE "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Include")
+add_library(cnc_platform STATIC Platform/Source/PlatformCompat.cpp)
+target_include_directories(cnc_platform PUBLIC "${CMAKE_CURRENT_SOURCE_DIR}/Platform/Include")
+target_link_libraries(cnc_platform PUBLIC cnc_linux_common)
+
+if(BUILD_TESTING)
+    find_package(Python3 COMPONENTS Interpreter QUIET)
+    if(Python3_Interpreter_FOUND)
+        add_test(NAME cnc_check_includes
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/check_includes.py" --check)
+    endif()
+endif()
 
 # ------------------------------------------------------------------------------
 # Helper to define portable modules for either GeneralsMD or Generals
@@ -49,12 +63,32 @@ function(cnc_add_game_tree prefix root_dir)
             -Wno-unused-but-set-variable
             -Wno-sign-compare
         )
+        add_library(${prefix}_compression STATIC
+            "${code_dir}/Libraries/Source/Compression/CompressionManager.cpp")
+        target_include_directories(${prefix}_compression PUBLIC
+            "${code_dir}/Libraries/Include"
+            "${code_dir}/Libraries/Source/Compression")
+        target_compile_definitions(${prefix}_compression PRIVATE CNC_USE_SYSTEM_ZLIB=1)
+        target_link_libraries(${prefix}_compression
+            PUBLIC ${prefix}_compression_eac cnc_platform
+            PRIVATE ZLIB::ZLIB)
+
+        if(BUILD_TESTING)
+            add_executable(${prefix}_test_basetype tests/test_basetype.cpp)
+            target_include_directories(${prefix}_test_basetype PRIVATE "${code_dir}/Libraries/Include")
+            target_link_libraries(${prefix}_test_basetype PRIVATE cnc_platform)
+            add_test(NAME ${prefix}_test_basetype COMMAND ${prefix}_test_basetype)
+
+            add_executable(${prefix}_test_compression tests/test_compression.cpp)
+            target_link_libraries(${prefix}_test_compression PRIVATE ${prefix}_compression)
+            add_test(NAME ${prefix}_test_compression COMMAND ${prefix}_test_compression)
+        endif()
     endif()
 
     # Future porting stages (uncomment and implement incrementally):
     # 1. Platform abstraction layer (types, timing, filesystem, threading, sockets)
     # 2. WWDebug / WWLib / WWMath / WWSaveLoad / WWUtil
-    # 3. Compression (wire EAC + system ZLIB + LZH replacement)
+    # 3. Optional LZH replacement for legacy NOX streams
     # 4. WW3D2 renderer backend (DX8 -> OpenGL/Vulkan/bgfx/SDL_gpu)
     # 5. GameEngine (Common, GameLogic, GameClient, GameNetwork)
     # 6. GameEngineDevice (SDL2/SDL3 window+input, OpenAL audio, FFmpeg video, POSIX FS)

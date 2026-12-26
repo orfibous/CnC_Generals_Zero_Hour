@@ -22,10 +22,24 @@
 //////////////////////////////////////////////////////////////////////////////
 
 #include "Compression.h"
+#include <cstring>
+#include <limits>
+#include <vector>
+
+#ifdef CNC_ENABLE_NOXLZH
 #include "LZHCompress/NoxCompress.h"
+#endif
+#if defined(CNC_USE_SYSTEM_ZLIB) || defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+// zlib's Byte typedef conflicts with the engine's signed Byte alias.
+// Rename only that typedef while parsing the external header.
+#define Byte CNCZlibByte
+#include <zlib.h>
+#undef Byte
+#else
 extern "C" {
 #include "ZLib/zlib.h"
 }
+#endif
 #include "EAC/codex.h"
 #include "EAC/btreecodex.h"
 #include "EAC/huffcodex.h"
@@ -41,10 +55,9 @@ extern "C" {
 
 const char *CompressionManager::getCompressionNameByType( CompressionType compType )
 {
-	static const char *s_compressionNames[COMPRESSION_MAX+1] = {
+	static const char *s_compressionNames[COMPRESSION_HUFF+1] = {
 		"No compression",
 		"RefPack",
-		/*
 		"LZHL",
 		"ZLib 1 (fast)",
 		"ZLib 2",
@@ -57,18 +70,17 @@ const char *CompressionManager::getCompressionNameByType( CompressionType compTy
 		"ZLib 9 (slow)",
 		"BTree",
 		"Huff",
-		*/
 	};
-	return s_compressionNames[compType];
+	return compType >= COMPRESSION_NONE && compType <= COMPRESSION_HUFF
+		? s_compressionNames[compType] : "Unknown compression";
 }
 
 // For perf timers, so we can have separate ones for compression/decompression
 const char *CompressionManager::getDecompressionNameByType( CompressionType compType )
 {
-	static const char *s_decompressionNames[COMPRESSION_MAX+1] = {
+	static const char *s_decompressionNames[COMPRESSION_HUFF+1] = {
 		"d_None",
 		"d_RefPack",
-		/*
 		"d_NoxLZW",
 		"d_ZLib1",
 		"d_ZLib2",
@@ -81,9 +93,9 @@ const char *CompressionManager::getDecompressionNameByType( CompressionType comp
 		"d_ZLib9",
 		"d_BTree",
 		"d_Huff",
-		*/
 	};
-	return s_decompressionNames[compType];
+	return compType >= COMPRESSION_NONE && compType <= COMPRESSION_HUFF
+		? s_decompressionNames[compType] : "d_Unknown";
 }
 
 // ---------------------------------------------------------------------------------------
@@ -102,7 +114,7 @@ CompressionType CompressionManager::getPreferredCompression( void )
 
 CompressionType CompressionManager::getCompressionType( const void *mem, Int len )
 {
-	if (len < 8)
+	if (!mem || len < 8)
 		return COMPRESSION_NONE;
 
 	if ( memcmp( mem, "NOX\0", 4 ) == 0 )
@@ -138,16 +150,29 @@ CompressionType CompressionManager::getCompressionType( const void *mem, Int len
 
 Int CompressionManager::getMaxCompressedSize( Int uncompressedLen, CompressionType compType )
 {
+	if (uncompressedLen < 0)
+		return 0;
+
+	int64_t bound = 0;
 	switch (compType)
 	{
 		case COMPRESSION_NOXLZH:
-			return CalcNewSize(uncompressedLen) + 8;
-
-		case COMPRESSION_BTREE:   // guessing here
-		case COMPRESSION_HUFF:    // guessing here
-		case COMPRESSION_REFPACK: // guessing here
-			return uncompressedLen + 8;
-
+#ifdef CNC_ENABLE_NOXLZH
+			bound = static_cast<int64_t>(CalcNewSize(uncompressedLen)) + 8;
+#endif
+			break;
+		case COMPRESSION_BTREE:
+			// BTree's embedded size field is limited to 24 bits.
+			if (uncompressedLen > 0xffffff)
+				return 0;
+			[[fallthrough]];
+		case COMPRESSION_HUFF:
+		case COMPRESSION_REFPACK:
+			// HUFF uses at most 15 bits per input byte; BTree can escape
+			// literals and needs up to 256 tree entries. RefPack's literal
+			// packets also expand. Include ample room for all codec headers.
+			bound = static_cast<int64_t>(uncompressedLen) * 2 + 1024 + 8;
+			break;
 		case COMPRESSION_ZLIB1:
 		case COMPRESSION_ZLIB2:
 		case COMPRESSION_ZLIB3:
@@ -157,10 +182,14 @@ Int CompressionManager::getMaxCompressedSize( Int uncompressedLen, CompressionTy
 		case COMPRESSION_ZLIB7:
 		case COMPRESSION_ZLIB8:
 		case COMPRESSION_ZLIB9:
-			return (Int)(ceil(uncompressedLen * 1.1 + 12 + 8));
+			// A conservative integer bound also supported by legacy zlib.
+			bound = static_cast<int64_t>(uncompressedLen) + uncompressedLen / 10 + 32;
+			break;
+		default:
+			return 0;
 	}
-
-	return 0;
+	return bound > 0 && bound <= std::numeric_limits<Int>::max()
+		? static_cast<Int>(bound) : 0;
 }
 
 Int CompressionManager::getUncompressedSize( const void *mem, Int len )
@@ -184,7 +213,14 @@ Int CompressionManager::getUncompressedSize( const void *mem, Int len )
 		case COMPRESSION_BTREE:
 		case COMPRESSION_HUFF:
 		case COMPRESSION_REFPACK:
-			return *(Int *)(((UnsignedByte *)mem)+4);
+			{
+			Int size;
+			static_assert(sizeof(size) == 4, "Compression header length must be 32-bit");
+			memcpy(&size, static_cast<const UnsignedByte *>(mem) + 4, sizeof(size));
+			return size;
+			}
+		default:
+			break;
 	}
 
 	return len;
@@ -192,7 +228,7 @@ Int CompressionManager::getUncompressedSize( const void *mem, Int len )
 
 Int CompressionManager::compressData( CompressionType compType, void *srcVoid, Int srcLen, void *destVoid, Int destLen )
 {
-	if (destLen < 8)
+	if (!srcVoid || !destVoid || srcLen <= 0 || destLen < 8)
 		return 0;
 
 	destLen -= 8;
@@ -200,74 +236,75 @@ Int CompressionManager::compressData( CompressionType compType, void *srcVoid, I
 	UnsignedByte *src = (UnsignedByte *)srcVoid;
 	UnsignedByte *dest = (UnsignedByte *)destVoid;
 
-	if (compType == COMPRESSION_BTREE)
+	if (compType == COMPRESSION_BTREE || compType == COMPRESSION_HUFF || compType == COMPRESSION_REFPACK)
 	{
-		memcpy(dest, "EAB\0", 4);
-		*(Int *)(dest+4) = 0;
-		Int ret = BTREE_encode(dest+8, src, srcLen);
-		if (ret)
+		const Int capacity = getMaxCompressedSize(srcLen, compType);
+		if (!capacity)
+			return 0;
+		// The EAC APIs do not accept a destination capacity. Encode into a
+		// bounded scratch buffer so small caller buffers are never overwritten.
+		std::vector<UnsignedByte> scratch(static_cast<size_t>(capacity - 8));
+		Int ret;
+		const char *tag;
+		if (compType == COMPRESSION_BTREE)
 		{
-			*(Int *)(dest+4) = srcLen;
-			return ret + 8;
+			tag = "EAB";
+			ret = BTREE_encode(scratch.data(), src, srcLen);
+		}
+		else if (compType == COMPRESSION_HUFF)
+		{
+			tag = "EAH";
+			ret = HUFF_encode(scratch.data(), src, srcLen);
 		}
 		else
-			return 0;
-	}
-	if (compType == COMPRESSION_HUFF)
-	{
-		memcpy(dest, "EAH\0", 4);
-		*(Int *)(dest+4) = 0;
-		Int ret = HUFF_encode(dest+8, src, srcLen);
-		if (ret)
 		{
-			*(Int *)(dest+4) = srcLen;
-			return ret + 8;
+			tag = "EAR";
+			ret = REF_encode(scratch.data(), src, srcLen);
 		}
-		else
+		if (ret <= 0 || ret > destLen || ret > capacity - 8)
 			return 0;
-	}
-	if (compType == COMPRESSION_REFPACK)
-	{
-		memcpy(dest, "EAR\0", 4);
-		*(Int *)(dest+4) = 0;
-		Int ret = REF_encode(dest+8, src, srcLen);
-		if (ret)
-		{
-			*(Int *)(dest+4) = srcLen;
-			return ret + 8;
-		}
-		else
-			return 0;
+		memcpy(dest, tag, 4);
+		memcpy(dest + 4, &srcLen, sizeof(srcLen));
+		memcpy(dest + 8, scratch.data(), static_cast<size_t>(ret));
+		return ret + 8;
 	}
 
+#ifdef CNC_ENABLE_NOXLZH
 	if (compType == COMPRESSION_NOXLZH)
 	{
 		memcpy(dest, "NOX\0", 4);
-		*(Int *)(dest+4) = 0;
+		const Int zero = 0;
+		memcpy(dest + 4, &zero, sizeof(zero));
 		Bool ret = CompressMemory(src, srcLen, dest+8, destLen);
 		if (ret)
 		{
-			*(Int *)(dest+4) = srcLen;
+			memcpy(dest + 4, &srcLen, sizeof(srcLen));
 			return destLen + 8;
 		}
 		else
 			return 0;
 	}
+#endif
 
 	if (compType >= COMPRESSION_ZLIB1 && compType <= COMPRESSION_ZLIB9)
 	{
 		Int level = compType - COMPRESSION_ZLIB1 + 1; // 1-9
 		memcpy(dest, "ZL0\0", 4);
-		dest[2] = '0' + level;
-		*(Int *)(dest+4) = 0;
+		dest[2] = static_cast<UnsignedByte>('0' + level);
+		const Int zero = 0;
+		memcpy(dest + 4, &zero, sizeof(zero));
 
-		unsigned long outLen = destLen;
-		Int err = z_compress2( dest+8, &outLen, src, srcLen, level );
+		uLongf outLen = static_cast<uLongf>(destLen);
+#if defined(CNC_USE_SYSTEM_ZLIB) || defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+		Int err = compress2(dest + 8, &outLen, src, static_cast<uLong>(srcLen), level);
+#else
+		Int err = z_compress2(dest + 8, &outLen, src, static_cast<uLong>(srcLen), level);
+#endif
 
 		if (err == Z_OK || err == Z_STREAM_END)
 		{
-			*(Int *)(dest+4) = srcLen;
-			return outLen + 8;
+			memcpy(dest + 4, &srcLen, sizeof(srcLen));
+			return static_cast<Int>(outLen) + 8;
 		}
 		else
 		{
@@ -281,16 +318,24 @@ Int CompressionManager::compressData( CompressionType compType, void *srcVoid, I
 
 Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoid, Int destLen )
 {
-	if (srcLen < 8)
+	if (!srcVoid || !destVoid || srcLen < 8 || destLen < 0)
 		return 0;
 
 	UnsignedByte *src = (UnsignedByte *)srcVoid;
 	UnsignedByte *dest = (UnsignedByte *)destVoid;
 
 	CompressionType compType = getCompressionType(src, srcLen);
+	const Int expectedSize = getUncompressedSize(src, srcLen);
+	if (compType == COMPRESSION_NONE || expectedSize <= 0 || expectedSize > destLen)
+		return 0;
 
 	if (compType == COMPRESSION_BTREE)
 	{
+		if (srcLen < 10)
+			return 0;
+		const Int headerLen = 2 + ((src[8] & 0x80) ? 4 : 3) * ((src[8] & 1) ? 2 : 1);
+		if (srcLen <= 8 + headerLen || !BTREE_is(src + 8) || BTREE_size(src + 8) != expectedSize)
+			return 0;
 		Int slen = srcLen - 8;
 		Int ret = BTREE_decode(dest, src+8, &slen);
 		if (ret)
@@ -300,8 +345,17 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 	}
 	if (compType == COMPRESSION_HUFF)
 	{
+		if (srcLen < 10)
+			return 0;
+		const Int headerLen = 2 + ((src[8] & 0x80) ? 4 : 3) * ((src[8] & 1) ? 2 : 1);
+		if (srcLen <= 8 + headerLen || !HUFF_is(src + 8) || HUFF_size(src + 8) != expectedSize)
+			return 0;
 		Int slen = srcLen - 8;
-		Int ret = HUFF_decode(dest, src+8, &slen);
+		// HUFF's 32-bit bit reader looks ahead beyond the final byte.
+		// Supply its padding here rather than requiring spare caller memory.
+		std::vector<UnsignedByte> padded(static_cast<size_t>(slen) + 4, 0);
+		memcpy(padded.data(), src + 8, static_cast<size_t>(slen));
+		Int ret = HUFF_decode(dest, padded.data(), &slen);
 		if (ret)
 			return ret;
 		else
@@ -309,6 +363,11 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 	}
 	if (compType == COMPRESSION_REFPACK)
 	{
+		if (srcLen < 10)
+			return 0;
+		const Int headerLen = 2 + ((src[8] & 0x80) ? 4 : 3) * ((src[8] & 1) ? 2 : 1);
+		if (srcLen <= 8 + headerLen || !REF_is(src + 8) || REF_size(src + 8) != expectedSize)
+			return 0;
 		Int slen = srcLen - 8;
 		Int ret = REF_decode(dest, src+8, &slen);
 		if (ret)
@@ -317,6 +376,7 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 			return 0;
 	}
 
+#ifdef CNC_ENABLE_NOXLZH
 	if (compType == COMPRESSION_NOXLZH)
 	{
 		Bool ret = DecompressMemory(src+8, srcLen-8, dest, destLen);
@@ -325,18 +385,19 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 		else
 			return 0;
 	}
+#endif
 
 	if (compType >= COMPRESSION_ZLIB1 && compType <= COMPRESSION_ZLIB9)
 	{
-#ifdef DEBUG_LOGGING
-		Int level = compType - COMPRESSION_ZLIB1 + 1; // 1-9
+		uLongf outLen = static_cast<uLongf>(destLen);
+#if defined(CNC_USE_SYSTEM_ZLIB) || defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+		Int err = uncompress(dest, &outLen, src + 8, static_cast<uLong>(srcLen - 8));
+#else
+		Int err = z_uncompress(dest, &outLen, src + 8, static_cast<uLong>(srcLen - 8));
 #endif
-
-		unsigned long outLen = destLen;
-		Int err = z_uncompress(dest, &outLen, src+8, srcLen-8);
 		if (err == Z_OK || err == Z_STREAM_END)
 		{
-			return outLen;
+			return static_cast<Int>(outLen);
 		}
 		else
 		{
@@ -358,7 +419,7 @@ Int CompressionManager::decompressData( void *srcVoid, Int srcLen, void *destVoi
 
 #include "GameClient/MapUtil.h"
 #include "Common/FileSystem.h"
-#include "Common/File.h"
+#include "Common/file.h"
 
 #include "Common/PerfTimer.h"
 enum { NUM_TIMES = 10 };

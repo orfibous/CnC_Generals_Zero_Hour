@@ -31,7 +31,9 @@
 
 //-----------------------------------------------------------------------------
 // srj sez: this must come first, first, first.
+#ifdef _MSC_VER
 #define _STLP_USE_NEWALLOC					1
+#endif
 //#define _STLP_USE_CUSTOM_NEWALLOC		STLSpecialAlloc
 class STLSpecialAlloc;
 
@@ -40,23 +42,17 @@ class STLSpecialAlloc;
 // different .cpp files, so I bit the bullet and included it here.
 // PLEASE DO NOT ABUSE WINDOWS OR IT WILL BE REMOVED ENTIRELY. :-)
 //--------------------------------------------------------------------------------- System Includes 
+#ifdef _WIN32
 #define WIN32_LEAN_AND_MEAN
 #include <atlbase.h>
 #include <windows.h>
 
-#include <assert.h>
-#include <ctype.h>
 #include <direct.h>
 #include <EXCPT.H>
-#include <float.h>
-#include <fstream.h>
 #include <imagehlp.h>
 #include <io.h>
-#include <limits.h>
 #include <lmcons.h>
 #include <mapicode.h>
-#include <math.h>
-#include <memory.h>
 #include <mmsystem.h>
 #include <objbase.h>
 #include <ocidl.h>
@@ -65,16 +61,8 @@ class STLSpecialAlloc;
 #include <shlobj.h>
 #include <shlguid.h>
 #include <snmp.h>
-#include <stdarg.h>
-#include <stddef.h>
-#include <stdio.h>
-#include <stdlib.h>
-#include <string.h>
-#include <sys/stat.h>
 #include <sys/timeb.h>
-#include <sys/types.h>
 #include <TCHAR.H>
-#include <time.h>
 #include <vfw.h>
 #include <winerror.h>
 #include <wininet.h>
@@ -85,6 +73,25 @@ class STLSpecialAlloc;
 #endif
 
 #include <dinput.h>
+#else
+#include "Platform/PlatformCompat.h"
+#endif
+
+#include <assert.h>
+#include <ctype.h>
+#include <float.h>
+#include <fstream>
+#include <limits.h>
+#include <math.h>
+#include <memory.h>
+#include <stdarg.h>
+#include <stddef.h>
+#include <stdio.h>
+#include <stdlib.h>
+#include <string.h>
+#include <sys/stat.h>
+#include <sys/types.h>
+#include <time.h>
 
 //------------------------------------------------------------------------------------ STL Includes
 // srj sez: no, include STLTypesdefs below, instead, thanks
@@ -101,7 +108,7 @@ class STLSpecialAlloc;
 
 //------------------------------------------------------------------------------------ RTS Includes
 // Icky. These have to be in this order.
-#include "Lib/Basetype.h"
+#include "Lib/BaseType.h"
 #include "Common/STLTypedefs.h"
 #include "Common/Errors.h"
 #include "Common/Debug.h"

@@ -112,35 +112,22 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 - [x] Create root `CMakeLists.txt`, `CMakePresets.json`, `cmake/PlatformLinux.cmake`, `.gitignore`, and `AGENTS.md`.
 - [x] Compile `zh_compression_eac` and `gen_compression_eac` cleanly on Linux x86_64 (GCC 15 & Clang 21) with 64-bit fixes in `EAC/huffencode.cpp` and `EAC/gimex.h`.
 
-### Phase 1 — Header Hygiene, Platform Compatibility Layer & `Compression`
+### Phase 1 — Header Hygiene, Platform Compatibility Layer & `Compression` *(Completed)*
 **Goal:** Eliminate mechanical filesystem/compiler blockers and compile the complete `Compression` library on Linux.
 
 1. **Automated `#include` Normalization (both `GeneralsMD` and `Generals`):**
-   - Convert all 154 `#include` directives containing backslashes (`\`) to forward slashes (`/`).
-   - Fix all 685 case-mismatched `#include "..."` directives across the 186 mismatched headers (prefer matching exact on-disk casing rather than renaming files so diffs against `upstream` remain readable).
-   - Add a CI/script check to prevent new backslash or case-mismatched includes.
-2. **Core Compatibility & Type Layer (`Platform/` or `Libraries/Include/Lib/`):**
-   - Port `BaseType.h`:
-     - Guard MSVC `#pragma warning(...)` with `#ifdef _MSC_VER`.
-     - Map `Int64` / `UnsignedInt64` to `int64_t` / `uint64_t` (and verify `Int`/`UnsignedInt` stay strictly 32-bit `int32_t`/`uint32_t`).
-     - Replace MSVC `__forceinline` macro with `inline __attribute__((always_inline))` on GCC/Clang.
-     - Replace `__asm` in `fast_float2long_round`, `fast_float_trunc`, `fast_float_floor`, `fast_float_ceil` with deterministic portable C++ / `<cmath>` / `std::memcpy` bit-manipulation equivalents and add unit tests verifying exact rounding behavior against expected edge cases.
-     - Avoid polluting global namespace with `#define min`/`#define max` macros that clash with `<algorithm>`.
-   - Create a small Linux platform compatibility header (e.g. `cmake`/include `Platform/PlatformCompat.h`) providing clean cross-platform abstractions for:
-     - Calling conventions (`__cdecl`, `__stdcall`, `__fastcall` → empty on Linux).
-     - String helpers (`stricmp`→`strcasecmp`, `strnicmp`→`strncasecmp`, `_snprintf`→`snprintf`, `_vsnprintf`→`vsnprintf`, `_strdup`→`strdup`, `itoa`/`_itoa`).
-     - Monotonic millisecond & high-resolution timers (`PlatformGetTimeMs()`, `PlatformGetPerfCounter()`).
-     - Explicit fixed-width integer aliases where Win32 types (`DWORD`, `WORD`, `BYTE`, `LONG`, `ULONG`, `BOOL`, `UINT`, `HANDLE`) appear in shared headers—ensuring `DWORD`/`LONG` are **32-bit** (`uint32_t`/`int32_t`), NOT 64-bit `long`.
-   - Port `GameEngine/Include/Common/STLTypedefs.h` & `PreRTS.h`:
-     - Replace `<hash_map>` with `<unordered_map>` and adapt `rts::hash` / `std::hash` functors.
-     - Remove unconditional Windows-only headers (`<atlbase.h>`, `<windows.h>`, `<direct.h>`, `<EXCPT.H>`, `<imagehlp.h>`, `<io.h>`, `<mmsystem.h>`, `<objbase.h>`, `<ocidl.h>`, `<shellapi.h>`, `<shlobj.h>`, `<snmp.h>`, `<TCHAR.H>`, `<vfw.h>`, `<wininet.h>`, `<winreg.h>`, `<dinput.h>`) behind `#ifdef _WIN32`.
-     - Replace `<fstream.h>` with `<fstream>`.
+   - [x] Convert all `#include` directives containing backslashes (`\`) to forward slashes (`/`).
+   - [x] Fix case-mismatched `#include "..."` directives across both runtime trees without renaming files on disk.
+   - [x] Add `scripts/check_includes.py` (wired into CTest as `cnc_check_includes`) to prevent new backslash or case-mismatched includes.
+2. **Core Compatibility & Type Layer (`Platform/` and `Libraries/Include/Lib/`):**
+   - [x] Port `BaseType.h` in both `GeneralsMD` and `Generals` (guarded MSVC pragmas, fixed-width `int32_t`/`int64_t` typedefs + `static_assert`s, portable C++17 `fast_float2long_round`/`fast_float_trunc`/`fast_float_floor`/`fast_float_ceil`, no `min`/`max` macro pollution on Linux).
+   - [x] Add shared `Platform/Include/Platform/PlatformCompat.h` and `Platform/Source/PlatformCompat.cpp` (`cnc_platform`) with calling conventions, CRT string helpers, monotonic timers (`PlatformGetTimeMs`, `PlatformGetTimeUs`, `PlatformGetPerfCounter`, `PlatformGetPerfFrequency`), and 32-bit-safe Win32 type aliases (`DWORD`, `LONG`, etc.).
+   - [x] Port `GameEngine/Include/Common/STLTypedefs.h` & `PreRTS.h` (replaced `<hash_map>` with `<unordered_map>` and content-based string hashing, guarded Windows headers behind `#ifdef _WIN32`, replaced `<fstream.h>` with `<fstream>`).
 3. **Complete `Compression` Library (`zh_compression`, `gen_compression`):**
-   - Link system `ZLIB::ZLIB` (replacing stripped `Libraries/Source/Compression/ZLib`).
-   - Audit `Compression/LZHCompress/NoxCompress.cpp`: either wire an open-source LZH implementation or disable `COMPRESSION_NOXLZH` cleanly if Zero Hour `.big`/`.map`/`.sav` assets only use RefPack/ZLib (verify against `CompressionManager.cpp` first).
-   - Add a CTest round-trip test for RefPack, Huffman, BTree, and ZLib compression/decompression.
+   - [x] Link system `ZLIB::ZLIB` (replacing stripped `Libraries/Source/Compression/ZLib`) and cleanly guard `COMPRESSION_NOXLZH` behind `CNC_ENABLE_NOXLZH`.
+   - [x] Add CTest unit tests (`zh_test_basetype`, `zh_test_compression`, `gen_test_basetype`, `gen_test_compression`, `cnc_check_includes`) verified on both GCC and Clang.
 
-**Exit Gate:** `zh_compression` and `gen_compression` compile cleanly and pass CTest round-trip tests on GCC & Clang.
+**Exit Gate:** `zh_compression` and `gen_compression` compile cleanly and pass CTest round-trip tests on GCC & Clang. *(Passed)*
 
 ---
 
