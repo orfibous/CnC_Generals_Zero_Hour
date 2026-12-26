@@ -84,6 +84,8 @@ public:
 	virtual void setCursor( MouseCursor cursor );		///< set mouse cursor
 	virtual void draw( void );		///< draw the cursor or refresh the image
 	virtual void setRedrawMode(RedrawMode mode);	///<set cursor drawing method.
+	/// Computes vertical-DPI cursor scale factor (>= 1.0f, up to 4.0f) for crisp visibility at 1440p/4K.
+	static Real getCursorScale( void );
 
 private:
 	MouseCursor m_currentD3DCursor;	///< keep track of last cursor image sent to D3D.

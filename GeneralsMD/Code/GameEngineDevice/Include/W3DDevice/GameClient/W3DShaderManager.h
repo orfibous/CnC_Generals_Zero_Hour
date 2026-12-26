@@ -100,6 +100,8 @@ public:
 	static Bool testMinimumRequirements(ChipsetType *videoChipType, CpuType *cpuType, Int *cpuFreq, Int *numRAM, Real *intBenchIndex, Real *floatBenchIndex, Real *memBenchIndex);
 	static StaticGameLODLevel getGPUPerformanceIndex(void);
 	static Real GetCPUBenchTime(void);
+	/// Scales offscreen shadow/reflection render target dimensions by GlobalData::m_shadowTargetScale (1..4) clamped to GPU max texture size.
+	static void computeScaledRenderTargetSize(Int baseWidth, Int baseHeight, Int &outWidth, Int &outHeight);
 
 	// Filter methods
 	static Bool filterPreRender(FilterTypes filter, Bool &skipRender, CustomScenePassModes &scenePassMode); ///< Set up at start of render.  Only applies to screen filter shaders.

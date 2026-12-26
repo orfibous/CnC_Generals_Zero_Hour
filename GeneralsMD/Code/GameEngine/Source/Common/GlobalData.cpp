@@ -613,6 +613,21 @@ GlobalData::GlobalData()
 	m_windowed = 0;
 	m_xResolution = 800;
 	m_yResolution = 600;
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	m_displayMode = 0;            // Borderless Fullscreen default on Linux
+	m_monitorIndex = 0;
+	m_uiScale = 0.0f;             // Auto DPI scaling
+	m_anisotropicFiltering = 16;  // 16x AF default on Linux
+	m_vsyncMode = 1;              // VSync On default
+	m_shadowTargetScale = 2;      // 2x shadow/reflection target scale on Linux
+#else
+	m_displayMode = 1;            // Exclusive Fullscreen legacy default
+	m_monitorIndex = 0;
+	m_uiScale = 0.0f;
+	m_anisotropicFiltering = 0;
+	m_vsyncMode = 1;
+	m_shadowTargetScale = 1;
+#endif
 	m_maxShellScreens = 0;
 	m_useCloudMap = FALSE;
 	m_use3WayTerrainBlends = 1;
@@ -1270,5 +1285,16 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 
 	TheWritableGlobalData->m_xResolution = xres;
 	TheWritableGlobalData->m_yResolution = yres;
+
+	// Load modern display & graphics preferences (safe defaults if keys absent)
+	TheWritableGlobalData->m_displayMode = optionPref.getDisplayMode();
+	TheWritableGlobalData->m_monitorIndex = optionPref.getMonitorIndex();
+	TheWritableGlobalData->m_uiScale = optionPref.getUIScale();
+	TheWritableGlobalData->m_anisotropicFiltering = optionPref.getAnisotropicFiltering();
+	TheWritableGlobalData->m_vsyncMode = optionPref.getVSyncMode();
+	TheWritableGlobalData->m_shadowTargetScale = optionPref.getShadowTargetScale();
+	TheWritableGlobalData->m_antiAliasBoxValue = optionPref.getAntiAliasingValue();
+	if (TheWritableGlobalData->m_displayMode == 2)
+		TheWritableGlobalData->m_windowed = TRUE;
 }
 

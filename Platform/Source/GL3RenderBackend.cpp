@@ -37,6 +37,24 @@ GL3BackendConfig g_config = {
     FALSE  // enableDebugLogs
 };
 
+GL3ModernConfig g_modernConfig = {
+    16,                     // maxAnisotropy
+    0,                      // msaaSamples
+    GL3_VSYNC_ON,           // vsyncMode
+    2,                      // shadowTargetScale
+    GL3_DISPLAY_BORDERLESS, // displayMode
+    0,                      // monitorIndex
+    0.0f,                   // uiScale (0 = Auto)
+    TRUE                    // allowNon4x3Modes
+};
+
+UINT SanitizeMSAASamples(UINT samples) {
+    if (samples <= 1u) return 0u;
+    if (samples <= 2u) return 2u;
+    if (samples <= 4u) return 4u;
+    return 8u;
+}
+
 D3DDISPLAYMODE g_desktopMode = {1920, 1080, 60, D3DFMT_X8R8G8B8};
 bool g_hasCustomDesktopMode = false;
 
@@ -3478,11 +3496,17 @@ private:
             {800, 600, true},
             {1024, 768, true},
             {1280, 720, false},
+            {1280, 800, false},
             {1280, 960, true},
             {1280, 1024, false},
+            {1440, 900, false},
             {1600, 900, false},
+            {1680, 1050, false},
             {1920, 1080, false},
+            {1920, 1200, false},
+            {2560, 1080, false},
             {2560, 1440, false},
+            {3440, 1440, false},
             {3840, 2160, false},
         };
         static const D3DFORMAT kFmts[] = {D3DFMT_X8R8G8B8, D3DFMT_A8R8G8B8};
@@ -3824,12 +3848,42 @@ void GL3BackendSetConfig(const GL3BackendConfig* config) {
     if (!config) return;
     std::lock_guard<std::mutex> lock(g_backendMutex);
     g_config = *config;
+    g_modernConfig.maxAnisotropy = std::clamp<UINT>(config->maxAnisotropy ? config->maxAnisotropy : 1u, 1u, 16u);
+    g_modernConfig.msaaSamples = SanitizeMSAASamples(config->msaaSamples);
+    g_modernConfig.vsyncMode = config->vsyncEnabled ? GL3_VSYNC_ON : GL3_VSYNC_OFF;
+    g_modernConfig.allowNon4x3Modes = config->allowNon4x3Modes;
 }
 
 void GL3BackendGetConfig(GL3BackendConfig* outConfig) {
     if (!outConfig) return;
     std::lock_guard<std::mutex> lock(g_backendMutex);
     *outConfig = g_config;
+}
+
+void GL3BackendSetModernConfig(const GL3ModernConfig* config) {
+    if (!config) return;
+    std::lock_guard<std::mutex> lock(g_backendMutex);
+    GL3ModernConfig sanitized = *config;
+    sanitized.maxAnisotropy = std::clamp<UINT>(sanitized.maxAnisotropy ? sanitized.maxAnisotropy : 1u, 1u, 16u);
+    sanitized.msaaSamples = SanitizeMSAASamples(sanitized.msaaSamples);
+    if (sanitized.vsyncMode > GL3_VSYNC_ADAPTIVE) sanitized.vsyncMode = GL3_VSYNC_ON;
+    sanitized.shadowTargetScale = std::clamp<UINT>(sanitized.shadowTargetScale ? sanitized.shadowTargetScale : 1u, 1u, 4u);
+    if (sanitized.displayMode > GL3_DISPLAY_WINDOWED) sanitized.displayMode = GL3_DISPLAY_BORDERLESS;
+    if (sanitized.uiScale < 0.0f) sanitized.uiScale = 0.0f;
+    if (sanitized.uiScale > 4.0f) sanitized.uiScale = 4.0f;
+    g_modernConfig = sanitized;
+
+    // Keep legacy GL3BackendConfig synchronized.
+    g_config.maxAnisotropy = sanitized.maxAnisotropy;
+    g_config.msaaSamples = sanitized.msaaSamples;
+    g_config.vsyncEnabled = (sanitized.vsyncMode != GL3_VSYNC_OFF) ? TRUE : FALSE;
+    g_config.allowNon4x3Modes = sanitized.allowNon4x3Modes;
+}
+
+void GL3BackendGetModernConfig(GL3ModernConfig* outConfig) {
+    if (!outConfig) return;
+    std::lock_guard<std::mutex> lock(g_backendMutex);
+    *outConfig = g_modernConfig;
 }
 
 void GL3BackendGetStats(GL3BackendStats* outStats) {

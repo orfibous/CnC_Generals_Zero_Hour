@@ -29,6 +29,7 @@
 
 
 #include "Common/GameMemory.h"
+#include "Common/GlobalData.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/rendobj.h"
 #include "WW3D2/hanim.h"
@@ -554,8 +555,16 @@ void W3DMouse::draw(void)
 		const Image *image=cursorImages[m_currentPolygonCursor];
 		if (image)
 		{
-			TheDisplay->drawImage(image,m_currMouse.pos.x-m_currentHotSpot.x,m_currMouse.pos.y-m_currentHotSpot.y,
-				m_currMouse.pos.x+image->getImageWidth()-m_currentHotSpot.x, m_currMouse.pos.y+image->getImageHeight()-m_currentHotSpot.y);
+			const Real scale = getCursorScale();
+			const Int hotX = REAL_TO_INT_FLOOR(m_currentHotSpot.x * scale);
+			const Int hotY = REAL_TO_INT_FLOOR(m_currentHotSpot.y * scale);
+			const Int drawW = REAL_TO_INT_FLOOR(image->getImageWidth() * scale);
+			const Int drawH = REAL_TO_INT_FLOOR(image->getImageHeight() * scale);
+			TheDisplay->drawImage(image,
+				m_currMouse.pos.x - hotX,
+				m_currMouse.pos.y - hotY,
+				m_currMouse.pos.x - hotX + drawW,
+				m_currMouse.pos.y - hotY + drawH);
 		}
 	}
 	else if (m_currentRedrawMode == RM_WINDOWS)
@@ -625,6 +634,28 @@ void W3DMouse::draw(void)
 		drawTooltip();
 
 	m_drawing = FALSE;
+}
+
+Real W3DMouse::getCursorScale( void )
+{
+	Int yRes = 600;
+	if (TheDisplay && TheDisplay->getHeight() > 0)
+	{
+		yRes = static_cast<Int>(TheDisplay->getHeight());
+	}
+	else if (TheGlobalData && TheGlobalData->m_yResolution > 0)
+	{
+		yRes = TheGlobalData->m_yResolution;
+	}
+
+	Real scale = static_cast<Real>(yRes) / 600.0f;
+	if (TheGlobalData && TheGlobalData->m_uiScale > 0.0f)
+	{
+		scale *= TheGlobalData->m_uiScale;
+	}
+	if (scale < 1.0f) scale = 1.0f;
+	if (scale > 4.0f) scale = 4.0f;
+	return scale;
 }
 
 void W3DMouse::setRedrawMode(RedrawMode mode)

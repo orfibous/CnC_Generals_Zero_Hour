@@ -221,4 +221,30 @@ if(BUILD_TESTING)
         COMMAND $<TARGET_FILE:${prefix}_rts> --version
     )
     set_tests_properties(${prefix}_test_rts_binary PROPERTIES TIMEOUT 30)
+
+    # Phase 7 Exit Gate CTest (4K / Widescreen & Modern Graphics Settings)
+    add_executable(${prefix}_test_phase7_4k_modern
+        "${CMAKE_CURRENT_SOURCE_DIR}/tests/test_phase7_4k_modern.cpp"
+    )
+    target_link_libraries(${prefix}_test_phase7_4k_modern PRIVATE
+        "$<LINK_GROUP:RESCAN,${prefix}_w3ddevice,${prefix}_linux_device,${prefix}_linux_fs,${prefix}_openal_audio,${prefix}_linux_video_input,${prefix}_gameengine_client,${prefix}_gameengine_logic,${prefix}_gameengine_network,${prefix}_gameengine_common,${prefix}_ww3d2,${prefix}_wwshade,${prefix}_wwutil,${prefix}_wwsaveload,${prefix}_wwmath,${prefix}_wwlib,${prefix}_wwdebug,${prefix}_compression,${prefix}_compression_eac,cnc_render_backend,cnc_platform>"
+        ZLIB::ZLIB
+        OpenAL::OpenAL
+        PkgConfig::FFMPEG
+        PkgConfig::FREETYPE
+        PkgConfig::FONTCONFIG
+        PkgConfig::EPOXY
+        Threads::Threads
+        ${CMAKE_DL_LIBS}
+    )
+    if(TARGET OpenGL::GL)
+        target_link_libraries(${prefix}_test_phase7_4k_modern PRIVATE OpenGL::GL)
+    endif()
+    if(TARGET SDL3::SDL3)
+        target_link_libraries(${prefix}_test_phase7_4k_modern PRIVATE SDL3::SDL3)
+    elseif(TARGET SDL2::SDL2)
+        target_link_libraries(${prefix}_test_phase7_4k_modern PRIVATE SDL2::SDL2)
+    endif()
+    add_test(NAME ${prefix}_test_phase7_4k_modern COMMAND ${prefix}_test_phase7_4k_modern)
+    set_tests_properties(${prefix}_test_phase7_4k_modern PROPERTIES TIMEOUT 30)
 endif()

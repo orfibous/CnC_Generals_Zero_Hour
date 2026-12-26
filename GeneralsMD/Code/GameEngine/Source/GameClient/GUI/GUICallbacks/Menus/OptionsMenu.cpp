@@ -765,6 +765,172 @@ Real OptionPreferences::getMusicVolume(void)
 	return volume;
 }
 
+Int OptionPreferences::getDisplayMode(void)
+{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	const Int defaultMode = 0; // Borderless Fullscreen
+#else
+	const Int defaultMode = 1; // Exclusive Fullscreen
+#endif
+	OptionPreferences::const_iterator it = find("DisplayMode");
+	if (it == end())
+		return defaultMode;
+
+	Int mode = atoi(it->second.str());
+	if (mode < 0 || mode > 2)
+		return defaultMode;
+	return mode;
+}
+
+void OptionPreferences::setDisplayMode(Int mode)
+{
+	if (mode < 0) mode = 0;
+	if (mode > 2) mode = 2;
+	setInt("DisplayMode", mode);
+}
+
+Int OptionPreferences::getMonitorIndex(void)
+{
+	OptionPreferences::const_iterator it = find("MonitorIndex");
+	if (it == end())
+		return 0;
+
+	Int idx = atoi(it->second.str());
+	if (idx < 0)
+		idx = 0;
+	return idx;
+}
+
+void OptionPreferences::setMonitorIndex(Int index)
+{
+	if (index < 0) index = 0;
+	setInt("MonitorIndex", index);
+}
+
+Real OptionPreferences::getUIScale(void)
+{
+	OptionPreferences::const_iterator it = find("UIScale");
+	if (it == end())
+		return 0.0f; // Auto
+
+	Real scale = (Real) atof(it->second.str());
+	if (scale <= 0.0f)
+		return 0.0f;
+	if (scale < 1.0f)
+		scale = 1.0f;
+	if (scale > 2.0f)
+		scale = 2.0f;
+	return scale;
+}
+
+void OptionPreferences::setUIScale(Real scale)
+{
+	if (scale <= 0.0f)
+	{
+		setReal("UIScale", 0.0f);
+		return;
+	}
+	if (scale < 1.0f) scale = 1.0f;
+	if (scale > 2.0f) scale = 2.0f;
+	setReal("UIScale", scale);
+}
+
+Int OptionPreferences::getAnisotropicFiltering(void)
+{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	const Int defaultAF = 16;
+#else
+	const Int defaultAF = 0;
+#endif
+	OptionPreferences::const_iterator it = find("AnisotropicFiltering");
+	if (it == end())
+		return defaultAF;
+
+	Int val = atoi(it->second.str());
+	if (val <= 0) return 0;
+	if (val <= 2) return 2;
+	if (val <= 4) return 4;
+	if (val <= 8) return 8;
+	return 16;
+}
+
+void OptionPreferences::setAnisotropicFiltering(Int level)
+{
+	Int normalized = 0;
+	if (level <= 0) normalized = 0;
+	else if (level <= 2) normalized = 2;
+	else if (level <= 4) normalized = 4;
+	else if (level <= 8) normalized = 8;
+	else normalized = 16;
+	setInt("AnisotropicFiltering", normalized);
+}
+
+Int OptionPreferences::getVSyncMode(void)
+{
+	OptionPreferences::const_iterator it = find("VSync");
+	if (it == end())
+		return 1; // On by default
+
+	Int mode = atoi(it->second.str());
+	if (mode < 0 || mode > 2)
+		return 1;
+	return mode;
+}
+
+void OptionPreferences::setVSyncMode(Int mode)
+{
+	if (mode < 0) mode = 0;
+	if (mode > 2) mode = 2;
+	setInt("VSync", mode);
+}
+
+Int OptionPreferences::getShadowTargetScale(void)
+{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	const Int defaultScale = 2;
+#else
+	const Int defaultScale = 1;
+#endif
+	OptionPreferences::const_iterator it = find("ShadowTargetScale");
+	if (it == end())
+		return defaultScale;
+
+	Int scale = atoi(it->second.str());
+	if (scale < 1) scale = 1;
+	if (scale > 4) scale = 4;
+	return scale;
+}
+
+void OptionPreferences::setShadowTargetScale(Int scale)
+{
+	if (scale < 1) scale = 1;
+	if (scale > 4) scale = 4;
+	setInt("ShadowTargetScale", scale);
+}
+
+Int OptionPreferences::getAntiAliasingValue(void)
+{
+	OptionPreferences::const_iterator it = find("AntiAliasing");
+	if (it == end())
+		return 0;
+
+	Int val = atoi(it->second.str());
+	if (val <= 0) return 0;
+	if (val <= 2) return 2; // Maps both legacy combo index 1 ("Low") and explicit 2x to 2x MSAA
+	if (val <= 4) return 4;
+	return 8;
+}
+
+void OptionPreferences::setAntiAliasingValue(Int samples)
+{
+	Int normalized = 0;
+	if (samples <= 0) normalized = 0;
+	else if (samples <= 2) normalized = 2;
+	else if (samples <= 4) normalized = 4;
+	else normalized = 8;
+	setInt("AntiAliasing", normalized);
+}
+
 static OptionPreferences *pref = NULL;
 
 static void setDefaults( void )
@@ -1172,12 +1338,16 @@ static void saveOptions( void )
 	//-------------------------------------------------------------------------------------------------
 	// antialiasing
   GadgetComboBoxGetSelectedPos(comboBoxAntiAliasing, &index);
-  if( index >= 0 && TheGlobalData->m_antiAliasBoxValue != index )
+  if( index >= 0 )
   {
-    TheWritableGlobalData->m_antiAliasBoxValue = index;
-    AsciiString prefString;
-		prefString.format("%d", index);
-		(*pref)["AntiAliasing"] = prefString;
+    Int msaaSamples = 0;
+    if (index == 1) msaaSamples = 2;
+    else if (index >= 2) msaaSamples = (TheGlobalData->m_antiAliasBoxValue >= 8) ? 8 : 4;
+    if (TheGlobalData->m_antiAliasBoxValue != msaaSamples)
+    {
+      TheWritableGlobalData->m_antiAliasBoxValue = msaaSamples;
+      pref->setAntiAliasingValue(msaaSamples);
+    }
   }
 
 
@@ -1586,7 +1756,6 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	}
 
 	// populate anti aliasing modes
-	AsciiString selectedAliasingMode = (*pref)["AntiAliasing"];
 	GadgetComboBoxReset(comboBoxAntiAliasing);
 	AsciiString temp;
 	for (Int i=0; i < NUM_ALIASING_MODES; ++i)
@@ -1595,12 +1764,10 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 		str = TheGameText->fetch( temp );
 		index = GadgetComboBoxAddEntry(comboBoxAntiAliasing, str, color);
 	}
-	Int val = atoi(selectedAliasingMode.str());
-	if( val < 0 || val > NUM_ALIASING_MODES )
-	{
-		TheWritableGlobalData->m_antiAliasBoxValue = val = 0;
-	}
-	GadgetComboBoxSetSelectedPos(comboBoxAntiAliasing, val);
+	Int aaSamples = pref->getAntiAliasingValue();
+	TheWritableGlobalData->m_antiAliasBoxValue = aaSamples;
+	Int aaComboPos = (aaSamples >= 4) ? 2 : ((aaSamples >= 2) ? 1 : 0);
+	GadgetComboBoxSetSelectedPos(comboBoxAntiAliasing, aaComboPos);
 
 	// get resolution from saved preferences file
 	AsciiString selectedResolution = (*pref) ["Resolution"];
@@ -1631,7 +1798,7 @@ void OptionsMenuInit( WindowLayout *layout, void *userData )
 	if (selectedResIndex == -1)	//check if saved mode no longer available
 	{	//pick default resolution
 		selectedXRes = 800;
-		selectedXRes = 600;
+		selectedYRes = 600;
 		selectedResIndex = defaultResIndex;
 	}
 

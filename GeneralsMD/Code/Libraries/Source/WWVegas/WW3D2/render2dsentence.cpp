@@ -662,11 +662,20 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 	int char_height = Font->Get_Char_Height ();
 
 	//
-	//	Find the best texture size for the remaining text (up to 1024x1024 for HiDPI / 4K fonts)
+	//	Find the best texture size for the remaining text (up to 2048x2048 for HiDPI / 4K fonts).
+	//	Scale minimum atlas page size for large HiDPI/4K glyphs and account for per-page
+	//	draw-call/binding overhead so large fonts do not fragment into dozens of tiny pages.
 	//
-	CurrTextureSize = 256;
-	int best_tex_mem_usage = 999999999;
-	for (int pow2 = 6; pow2 <= 10; pow2 ++) {		
+	int min_pow2 = 6;
+	if (char_height >= 64) {
+		min_pow2 = 10; // >= 1024x1024 for very large 4K/5K glyphs
+	} else if (char_height >= 32) {
+		min_pow2 = 9;  // >= 512x512 for 1440p/4K glyphs
+	}
+
+	CurrTextureSize = 1 << min_pow2;
+	int best_tex_cost = 999999999;
+	for (int pow2 = min_pow2; pow2 <= 11; pow2 ++) {		
 		
 		int size					= 1 << pow2;
 		int row_count			= (text_width / size) + 1;
@@ -681,16 +690,16 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 			//	How many textures (at this size) would it take to render
 			// the remaining text?
 			//
-			int texture_count	= row_count / rows_per_texture;
+			int texture_count	= (row_count + rows_per_texture - 1) / rows_per_texture;
 			texture_count		= max (texture_count, 1);
 
 			//
-			//	Is this the best usage of texture memory we've found yet?
+			//	Minimize texture page switches + memory footprint (penalize extra pages).
 			//
-			int texture_mem_usage = (texture_count * size * size);
-			if (texture_mem_usage < best_tex_mem_usage) {
-				CurrTextureSize		= size;
-				best_tex_mem_usage	= texture_mem_usage;
+			int texture_cost = (texture_count * size * size) + ((texture_count - 1) * 262144);
+			if (texture_cost < best_tex_cost) {
+				CurrTextureSize	= size;
+				best_tex_cost	= texture_cost;
 			}
 		}
 	}
@@ -699,7 +708,7 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 	//	Use whichever is larger, the hint or the calculated size, and ensure at least one row fits
 	//
 	CurrTextureSize = max (TextureSizeHint, CurrTextureSize);
-	while (CurrTextureSize < 1024 && (char_height + TEXTURE_OFFSET + 2) >= CurrTextureSize) {
+	while (CurrTextureSize < 2048 && (char_height + TEXTURE_OFFSET + 2) >= CurrTextureSize) {
 		CurrTextureSize <<= 1;
 	}
 

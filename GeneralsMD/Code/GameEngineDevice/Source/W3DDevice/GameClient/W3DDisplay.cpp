@@ -110,6 +110,9 @@ static void drawFramerateBar(void);
 #endif
 
 #include "WinMain.h"
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#include "Platform/GL3RenderBackend.h"
+#endif
 
 #ifdef _INTERNAL
 // for occasional debugging...
@@ -490,16 +493,49 @@ W3DDisplay::~W3DDisplay()
 #define MIN_DISPLAY_RESOLUTOIN_Y	600
 
 
-Bool IS_FOUR_BY_THREE_ASPECT( Real x, Real y )
+static Bool isSupportedDisplayMode( const ResolutionDescClass &mode )
 {
-  if ( y == 0 )
-    return FALSE;
-  
-  Real aspectRatio = fabs( x / y ); 
-  return (( aspectRatio > 1.332f) && ( aspectRatio < 1.334f));
-  
+	return (mode.BitDepth >= 24 &&
+	        mode.Width >= MIN_DISPLAY_RESOLUTION_X &&
+	        mode.Height >= MIN_DISPLAY_RESOLUTOIN_Y);
 }
 
+static Bool isDuplicateDisplayMode( const DynamicVectorClass<ResolutionDescClass> &resolutions, int index )
+{
+	const ResolutionDescClass &cur = resolutions[index];
+	for (int prev = 0; prev < index; ++prev)
+	{
+		if (isSupportedDisplayMode(resolutions[prev]) &&
+		    resolutions[prev].Width == cur.Width &&
+		    resolutions[prev].Height == cur.Height)
+		{
+			return TRUE;
+		}
+	}
+	return FALSE;
+}
+
+void W3DDisplay::syncModernBackendConfig(void)
+{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	GL3ModernConfig cfg{};
+	GL3BackendGetModernConfig(&cfg);
+	cfg.allowNon4x3Modes = TRUE;
+	if (TheGlobalData)
+	{
+		cfg.maxAnisotropy = (TheGlobalData->m_anisotropicFiltering > 0)
+			? static_cast<UINT>(TheGlobalData->m_anisotropicFiltering) : 1u;
+		cfg.msaaSamples = (TheGlobalData->m_antiAliasBoxValue > 0)
+			? static_cast<UINT>(TheGlobalData->m_antiAliasBoxValue) : 0u;
+		cfg.vsyncMode = static_cast<UINT>(TheGlobalData->m_vsyncMode >= 0 ? TheGlobalData->m_vsyncMode : 1);
+		cfg.shadowTargetScale = static_cast<UINT>(TheGlobalData->m_shadowTargetScale >= 1 ? TheGlobalData->m_shadowTargetScale : 1);
+		cfg.displayMode = static_cast<UINT>(TheGlobalData->m_displayMode >= 0 ? TheGlobalData->m_displayMode : 0);
+		cfg.monitorIndex = static_cast<UINT>(TheGlobalData->m_monitorIndex >= 0 ? TheGlobalData->m_monitorIndex : 0);
+		cfg.uiScale = TheGlobalData->m_uiScale;
+	}
+	GL3BackendSetModernConfig(&cfg);
+#endif
+}
 
 /*Return number of screen modes supported by the current device*/
 Int W3DDisplay::getDisplayModeCount(void)
@@ -508,24 +544,10 @@ Int W3DDisplay::getDisplayModeCount(void)
 	const DynamicVectorClass <ResolutionDescClass> &resolutions=devDesc.Enumerate_Resolutions();
 
 	Int numResolutions=0;
-/*	Bool needStencil=false;
-	Bool needDestinationAlpha=false;
-	Int minBitDepth=16;
-	
-	//Walk through all resolutions and determine which ones are compatible with other settings
-	//chosen by user.  For example, 32-bit may be required for shadows, occlusion, soft water edge, etc.
-	if (TheGlobalData->m_useShadowVolumes || (TheGlobalData->m_enableBehindBuildingMarkers && TheGameLogic->getShowBehindBuildingMarkers()))
-		needStencil=true;
-
-	if (TheGlobalData->m_showSoftWaterEdge)
-	{	minBitDepth=32;
-	}
-*/
 	for (int res = 0; res < resolutions.Count ();  res ++)
 	{
-		// Is this the resolution we are looking for?
-		if (resolutions[res].BitDepth >= 24 && resolutions[res].Width >= MIN_DISPLAY_RESOLUTION_X 
-      && IS_FOUR_BY_THREE_ASPECT( (Real)resolutions[res].Width, (Real)resolutions[res].Height ) )	//only accept 4:3 aspect ratio modes.
+		// Accept all valid >= 800x600 modes (4:3, 16:9, 16:10, 21:9, 4K, HiDPI), deduplicated by WxH.
+		if (isSupportedDisplayMode(resolutions[res]) && !isDuplicateDisplayMode(resolutions, res))
 		{	
 			numResolutions++;
 		}
@@ -542,9 +564,7 @@ void W3DDisplay::getDisplayModeDescription(Int modeIndex, Int *xres, Int *yres, 
 
 	for (int res = 0; res < resolutions.Count ();  res ++)
 	{
-		// Is this the resolution we are looking for?
-		if ( resolutions[res].BitDepth >= 24 && resolutions[res].Width >= MIN_DISPLAY_RESOLUTION_X 
-      && IS_FOUR_BY_THREE_ASPECT( (Real)resolutions[res].Width, (Real)resolutions[res].Height ) )	//only accept 4:3 aspect ratio modes.
+		if (isSupportedDisplayMode(resolutions[res]) && !isDuplicateDisplayMode(resolutions, res))
 		{	
 			if (numResolutions == modeIndex)
 			{	//found the mode
@@ -600,6 +620,7 @@ void Reset_D3D_Device(bool active)
 //=============================================================================
 Bool W3DDisplay::setDisplayMode( UnsignedInt xres, UnsignedInt yres, UnsignedInt bitdepth, Bool windowed )
 {
+	syncModernBackendConfig();
 	if (WW3D_ERROR_OK == WW3D::Set_Device_Resolution(xres,yres,bitdepth,windowed,true))
 	{
 		Render2DClass::Set_Screen_Resolution(RectClass(0, 0, xres, yres));
@@ -771,6 +792,9 @@ void W3DDisplay::init( void )
 	setWidth( TheGlobalData->m_xResolution );
 	setHeight( TheGlobalData->m_yResolution );
 	setBitDepth( W3D_DISPLAY_DEFAULT_BIT_DEPTH );
+
+	// Push modern display/graphics settings before creating the render device.
+	syncModernBackendConfig();
 
 	if( WW3D::Set_Render_Device( 0, 
 															 getWidth(), 

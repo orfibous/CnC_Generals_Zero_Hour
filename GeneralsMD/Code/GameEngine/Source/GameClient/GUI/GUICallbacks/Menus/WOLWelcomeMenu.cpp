@@ -837,12 +837,14 @@ WindowMsgHandledType WOLWelcomeMenuSystem( GameWindow *window, UnsignedInt msg,
 				}
 				else if (controlID == buttonQuickMatchID)
 				{
+#if defined(_WIN32) && !defined(CNC_PLATFORM_LINUX)
 					GameSpyMiscPreferences mPref;
 					if ((TheDisplay->getWidth() != 800 || TheDisplay->getHeight() != 600) && mPref.getQuickMatchResLocked())
 					{
 						GSMessageBoxOk(TheGameText->fetch("GUI:GSErrorTitle"), TheGameText->fetch("GUI:QuickMatch800x600"));
 					}
 					else
+#endif
 					{
 						buttonPushed = TRUE;
 						nextScreen = "Menus/WOLQuickMatchMenu.wnd";

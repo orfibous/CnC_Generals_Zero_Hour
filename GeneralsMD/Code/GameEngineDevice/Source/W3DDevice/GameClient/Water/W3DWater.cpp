@@ -902,8 +902,11 @@ void WaterRenderObjClass::ReAcquireResources(void)
 		if (FAILED(hr))
 			return;
 
-		// Create reflection texture
-		m_pReflectionTexture = DX8Wrapper::Create_Render_Target (SEA_REFLECTION_SIZE, SEA_REFLECTION_SIZE);
+		// Create reflection texture (scaled by GlobalData::m_shadowTargetScale when > 1)
+		Int reflectionW = SEA_REFLECTION_SIZE;
+		Int reflectionH = SEA_REFLECTION_SIZE;
+		W3DShaderManager::computeScaledRenderTargetSize(SEA_REFLECTION_SIZE, SEA_REFLECTION_SIZE, reflectionW, reflectionH);
+		m_pReflectionTexture = DX8Wrapper::Create_Render_Target (reflectionW, reflectionH);
 	}
 
 	if (m_waterTrackSystem)

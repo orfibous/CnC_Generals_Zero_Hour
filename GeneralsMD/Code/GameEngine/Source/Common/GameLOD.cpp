@@ -288,8 +288,20 @@ void GameLODManager::init(void)
 	//always get this data in case we need it later.
 	testMinimumRequirements(NULL,&m_cpuType,&m_cpuFreq,&m_numRAM,NULL,NULL,NULL);
 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	// Modern Linux x86_64 systems always exceed the legacy 2003 256MB RAM / CPU thresholds
+	// (avoid signed 32-bit Int byte-count overflow on >= 2GB systems).
+	m_memPassed = TRUE;
+	m_cpuPassed = TRUE;
+	m_videoPassed = TRUE;
+	if (m_idealDetailLevel == STATIC_GAME_LOD_UNKNOWN && !TheGlobalData->m_forceBenchmark)
+	{
+		m_idealDetailLevel = STATIC_GAME_LOD_HIGH;
+	}
+#else
 	if ((Real)(m_numRAM)/(Real)(256*1024*1024) >= PROFILE_ERROR_LIMIT)
 		m_memPassed=TRUE;	//check if they have at least 256 MB
+#endif
 
 	if (m_idealDetailLevel == STATIC_GAME_LOD_UNKNOWN || TheGlobalData->m_forceBenchmark)
 	{
@@ -447,6 +459,25 @@ StaticGameLODLevel GameLODManager::findStaticLODLevel(void)
 	//Check if we have never done the test on current system
 	if (m_idealDetailLevel == STATIC_GAME_LOD_UNKNOWN)
 	{
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+		// Modern OpenGL 3.3+ Linux hardware exceeds every 2003 CPU/GPU preset
+		// (P3/P4/K7, Voodoo2..Radeon 9700). Classify cleanly as High with zero
+		// texture reduction so legacy tables never downgrade modern GPUs.
+		m_idealDetailLevel = STATIC_GAME_LOD_HIGH;
+		m_videoChipType = DC_GENERIC_PIXEL_SHADER_2_0;
+		m_videoPassed = TRUE;
+		m_cpuPassed = TRUE;
+		m_memPassed = TRUE;
+		m_currentTextureReduction = 0;
+		if (TheGlobalData)
+		{
+			OptionPreferences optionPref;
+			optionPref["IdealStaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
+			if (getStaticLODLevel() == STATIC_GAME_LOD_UNKNOWN)
+				optionPref["StaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
+			optionPref.write();
+		}
+#else
 		//search all our presets for matching hardware
 		m_idealDetailLevel = STATIC_GAME_LOD_LOW;
 
@@ -484,6 +515,7 @@ StaticGameLODLevel GameLODManager::findStaticLODLevel(void)
 		if (getStaticLODLevel() == STATIC_GAME_LOD_UNKNOWN)	//save for future usage.
 			optionPref["StaticGameLOD"] = getStaticGameLODLevelName(m_idealDetailLevel);
 		optionPref.write();
+#endif
 	}
 
 	return m_idealDetailLevel;

@@ -2624,9 +2624,23 @@ void W3DShaderManager::init(void)
 		//Some of our effects require an offscreen render target, so try creating it here.
 		HRESULT hr=DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(&m_oldRenderSurface);
 
-		m_oldRenderSurface->GetDesc(&desc);
-
-		hr=DX8Wrapper::_Get_D3D_Device8()->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,&m_renderTexture);
+		if (hr == S_OK && m_oldRenderSurface != NULL)
+		{
+			m_oldRenderSurface->GetDesc(&desc);
+			UnsignedInt rtWidth = desc.Width;
+			UnsignedInt rtHeight = desc.Height;
+			if (DX8Wrapper::Get_Current_Caps())
+			{
+				const D3DCAPS8 &caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+				if (caps.MaxTextureWidth > 0 && rtWidth > caps.MaxTextureWidth) rtWidth = caps.MaxTextureWidth;
+				if (caps.MaxTextureHeight > 0 && rtHeight > caps.MaxTextureHeight) rtHeight = caps.MaxTextureHeight;
+			}
+			hr=DX8Wrapper::_Get_D3D_Device8()->CreateTexture(rtWidth,rtHeight,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,&m_renderTexture);
+		}
+		else
+		{
+			hr = E_FAIL;
+		}
 
 		if (hr != S_OK)
 		{
@@ -3002,8 +3016,43 @@ ChipsetType W3DShaderManager::getChipset( void )
 				chip=DC_GENERIC_PIXEL_SHADER_2_0;
 		}
 	}	//D3D8 interface and device exist. 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	if (chip == DC_UNKNOWN)
+	{
+		// Linux GL3 render backend provides full OpenGL 3.3+ shader capabilities.
+		chip = DC_GENERIC_PIXEL_SHADER_2_0;
+	}
+#endif
 	
 	return chip;
+}
+
+void W3DShaderManager::computeScaledRenderTargetSize(Int baseWidth, Int baseHeight, Int &outWidth, Int &outHeight)
+{
+	Int scale = 1;
+	if (TheGlobalData)
+	{
+		scale = TheGlobalData->m_shadowTargetScale;
+	}
+	if (scale < 1) scale = 1;
+	if (scale > 4) scale = 4;
+
+	UnsignedInt maxTexW = 4096;
+	UnsignedInt maxTexH = 4096;
+	if (DX8Wrapper::Get_Current_Caps())
+	{
+		const D3DCAPS8 &caps = DX8Wrapper::Get_Current_Caps()->Get_DX8_Caps();
+		if (caps.MaxTextureWidth > 0) maxTexW = caps.MaxTextureWidth;
+		if (caps.MaxTextureHeight > 0) maxTexH = caps.MaxTextureHeight;
+	}
+
+	UnsignedInt scaledW = static_cast<UnsignedInt>(baseWidth > 0 ? baseWidth : 1) * static_cast<UnsignedInt>(scale);
+	UnsignedInt scaledH = static_cast<UnsignedInt>(baseHeight > 0 ? baseHeight : 1) * static_cast<UnsignedInt>(scale);
+	if (scaledW > maxTexW) scaledW = maxTexW;
+	if (scaledH > maxTexH) scaledH = maxTexH;
+
+	outWidth = static_cast<Int>(scaledW);
+	outHeight = static_cast<Int>(scaledH);
 }
 
 //=============================================================================

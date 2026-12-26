@@ -205,6 +205,7 @@ public:
 	//
 	void	Set_Texture_Size_Hint( int hint )				{ TextureSizeHint = hint; }
 	int	Get_Texture_Size_Hint( void ) const				{ return TextureSizeHint; }
+	int	Get_Current_Texture_Size( void ) const			{ return CurrTextureSize; }
 
 	void	Set_Mono_Spaced( bool onoff )						{ MonoSpaced = onoff; }
 

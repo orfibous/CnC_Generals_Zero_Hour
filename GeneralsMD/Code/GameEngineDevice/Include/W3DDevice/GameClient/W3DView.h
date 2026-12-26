@@ -202,6 +202,9 @@ public:
 
 	virtual void setFieldOfView( Real angle );							///< Set the horizontal field of view angle
 
+	/// Computes Hor+ horizontal FOV (radians) preserving original 4:3 vertical FOV on widescreen/4K viewports.
+	static Real computeHorPlusHorizontalFOV( Real base4x3HorizFOV, Int width, Int height );
+
   virtual WorldToScreenReturn worldToScreenTriReturn( const Coord3D *w, ICoord2D *s );	///< Transform world coordinate "w" into screen coordinate "s"
 	virtual void screenToWorld( const ICoord2D *s, Coord3D *w );	///< Transform screen coordinate "s" into world coordinate "w"
 	virtual void screenToTerrain( const ICoord2D *screen, Coord3D *world );  ///< transform screen coord to a point on the 3D terrain

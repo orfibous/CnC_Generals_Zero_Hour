@@ -199,11 +199,24 @@ void GlobalLanguage::parseFontFileName( INI *ini, void * instance, void *store, 
 
 Int GlobalLanguage::adjustFontSize(Int theFontSize) 
 {
-	Real adjustFactor = TheGlobalData->m_xResolution/800.0f;
-	adjustFactor = 1.0f + (adjustFactor-1.0f) * m_resolutionFontSizeAdjustment;
-	if (adjustFactor<1.0f) adjustFactor = 1.0f;
-	if (adjustFactor>2.0f) adjustFactor = 2.0f;
-	Int pointSize = REAL_TO_INT_FLOOR(theFontSize*adjustFactor);
+	if (!TheGlobalData)
+		return theFontSize;
+
+	// Scale proportionally by vertical resolution (base 600px) so widescreen and
+	// ultrawide aspect ratios preserve crisp font proportions up to 4K/5K+.
+	Real adjustFactor = (TheGlobalData->m_yResolution > 0)
+		? (static_cast<Real>(TheGlobalData->m_yResolution) / 600.0f)
+		: 1.0f;
+
+	if (TheGlobalData->m_uiScale > 0.0f)
+	{
+		adjustFactor *= TheGlobalData->m_uiScale;
+	}
+
+	if (adjustFactor < 1.0f) adjustFactor = 1.0f;
+	if (adjustFactor > 6.0f) adjustFactor = 6.0f;
+
+	Int pointSize = REAL_TO_INT_FLOOR(theFontSize * adjustFactor + 0.0001f);
 	return pointSize;
 }
 

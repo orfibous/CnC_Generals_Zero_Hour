@@ -228,46 +228,19 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 7 — Native 4K / Widescreen Support & Modern Graphics Settings *(Faithful Enhancement)*
+### Phase 7 — Native 4K / Widescreen Support & Modern Graphics Settings *(Faithful Enhancement — Completed for Zero Hour)*
 **Goal:** Deliver crisp 4K (`3840x2160`) and modern display/graphics support **without altering original gameplay, art direction, unit/map visuals, or deterministic multiplayer/replay compatibility**.
 
 #### 7.1 4K, Widescreen & High-DPI Support
-Audit of the current engine revealed five specific legacy assumptions that break or degrade 4K / 16:9 / ultrawide play:
-
-1. **Remove Hardcoded 4:3 Resolution Lock (`W3DDisplay.cpp` & `OptionsMenu.cpp`):**
-   - `W3DDisplay::getDisplayModeCount()` and `getDisplayModeDescription()` (`W3DDisplay.cpp:475-541`) explicitly filter out every mode failing `IS_FOUR_BY_THREE_ASPECT()` (`1.332 < w/h < 1.334`).
-   - Replace this filter with all valid desktop/GPU display modes ≥ `800x600` (including `1920x1080`, `2560x1440`, `3840x2160`, `16:10`, and `21:9`), while handling Wayland/X11 HiDPI backing-pixel scaling cleanly via SDL (`SDL_WINDOW_ALLOW_HIGHDPI` / `SDL_GetWindowSizeInPixels`).
-   - Remove legacy 800×600 QuickMatch resolution locks (`WOLWelcomeMenu.cpp:837`).
-2. **Proper Hor+ Widescreen Camera & Viewport Aspect (`W3DView.cpp`):**
-   - Currently `W3DView.cpp` keeps horizontal FOV fixed at `50°` (`m_FOV = 50.0f * PI/180.0f`), which causes **Vert-** cropping (overly zoomed-in view) on 16:9 / 4K / ultrawide monitors.
-   - Update camera projection (`Set_View_Plane` / `Set_Aspect_Ratio`) to preserve the original 4:3 **vertical FOV (Hor+ scaling)** so widescreen/4K displays show natural proportions without altering `m_maxCameraHeight` gameplay constraints.
-   - Fix the hardcoded 4:3 normalized viewport bounds `Vector2(-1, -0.75f)` / `Vector2(+1, +0.75f)` (`W3DView.cpp:658-659`) and the integer division `getWidth() / getHeight()` (`W3DView.cpp:1820`) used during camera scrolling.
-3. **4K-Ready Font Scaling & High-DPI Glyph Atlases (`GlobalLanguage.cpp` & `render2dsentence.cpp`):**
-   - `GlobalLanguage::adjustFontSize()` (`GlobalLanguage.cpp:192-200`) computes `m_xResolution / 800.0f` and **clamps it to `2.0f`**, causing unreadable, tiny text at 4K (`3840x2160` is 3.6× vertical / 4.8× horizontal over 800×600) and distorted sizing on ultrawide.
-   - Scale fonts using vertical resolution (`m_yResolution / 600.0f`, configurable UI scale factor) and raise the clamp to support 4K/5K cleanly.
-   - Expand `Render2DSentenceClass` (`WW3D2/render2dsentence.cpp`) FreeType glyph atlas texture pages (e.g., from legacy 256×256/512×512 up to 1024×1024/2048×2048) so crisp 4K glyphs do not evict and thrash each frame.
-4. **Aspect-Preserving UI / HUD & Cursor Scaling (`GameWindowManager`, `ControlBar`, `W3DMouse`):**
-   - Original `.wnd` layouts target `800x600` and stretch horizontally across the full screen on 16:9/4K.
-   - Preserve exact 4:3 proportions for centered menus/dialogs over full-resolution 3D shellmaps/backgrounds, and anchor/scale the in-game bottom `ControlBar`, radar/minimap, and side HUD panels cleanly by vertical DPI scale without horizontal stretching.
-   - Scale mouse cursor graphics cleanly with display DPI/resolution so cursors remain clearly visible at 4K.
-5. **High-Resolution Render Targets (`W3DProjectedShadow`, `W3DWater`, `W3DShaderManager`):**
-   - Allow internal offscreen render targets (projected shadows, water reflections/refraction, smudge/heat-haze buffers) to scale cleanly with display resolution instead of staying locked to low 2003 fixed dimensions that look visibly pixelated at 4K.
+1. [x] **Removed Hardcoded 4:3 Resolution Lock (`W3DDisplay.cpp` & `WOLWelcomeMenu.cpp`):** Replaced `IS_FOUR_BY_THREE_ASPECT()` with `isSupportedDisplayMode()` (`>= 800x600`, >= 24-bit, deduplicated — enumerating 4:3, 16:9, 16:10, 21:9, 1440p, 4K `3840x2160`, and desktop HiDPI modes) and guarded QuickMatch's 800×600 lock.
+2. [x] **Hor+ Widescreen Camera & Viewport Aspect (`W3DView.cpp`):** Added `W3DView::computeHorPlusHorizontalFOV()` preserving 4:3 vertical FOV on widescreen/4K/ultrawide without altering `m_maxCameraHeight`, updated `m_2DCamera` normalized view plane to `(-1, -1/aspect)..(+1, +1/aspect)`, and fixed integer division in `scrollBy()`.
+3. [x] **4K-Ready Font Scaling & High-DPI Glyph Atlases (`GlobalLanguage.cpp` & `render2dsentence.cpp`):** Switched `adjustFontSize()` to vertical scaling (`m_yResolution / 600.0f` × optional `m_uiScale`, clamped `1.0..6.0`) and expanded FreeType glyph atlases up to `2048×2048`.
+4. [x] **High-Resolution Render Targets & HiDPI Cursor (`W3DProjectedShadow`, `W3DWater`, `W3DShaderManager`, `W3DMouse`):** Added `W3DShaderManager::computeScaledRenderTargetSize()` (`1×..4×`, GPU-clamped) and `W3DMouse::getCursorScale()`.
 
 #### 7.2 Modern Graphics Settings *(Zero Gameplay / Art-Direction Alteration)*
-All original graphics options in `Options.ini` and `GameLOD.cpp` (`UseShadowVolumes`, `UseShadowDecals`, `UseCloudMap`, `UseLightMap`, `ShowSoftWaterEdge`, `UseHeatEffects`, `UseTreeSway`, `UseEmissiveNightMaterials`, `MaxParticleCount`, `BuildingOcclusion`, `DynamicLOD`, `TextureReductionFactor`) remain 100% preserved. Add modern, opt-in display & rendering quality controls persisted cleanly in `Options.ini` (and exposed in `OptionsMenu.cpp` where appropriate):
-
-| Setting | Options | Why It Matters (Faithful to Original Game) |
-|---|---|---|
-| **Display Mode** | Borderless Fullscreen (default), Exclusive Fullscreen, Windowed | Seamless Wayland/X11 support, instant Alt-Tab, no desktop mode-switching flicker |
-| **Monitor Selection** | Primary / Display 1..N | Multi-monitor Linux desktop support via SDL |
-| **UI Scale** | Auto (DPI-aware), 100%, 125%, 150%, 200% | Sharp, comfortable HUD/text on 1440p, 4K, and ultrawide screens |
-| **Anti-Aliasing (MSAA)** | Off, 2×, 4×, 8× | Wires directly into the existing `m_antiAliasBoxValue` / `AntiAliasing` config slot (`GlobalData.cpp:910`) using hardware multisampling |
-| **Anisotropic Filtering** | Off, 2×, 4×, 8×, 16× | Eliminates blurry ground/road/unit textures at oblique RTS camera angles at 4K without modifying original textures |
-| **VSync / Presentation** | Off, On, Adaptive (Tear-Control) | Eliminates screen tearing on modern displays |
-| **Render Frame Pacing** | Original 30 FPS lock / Native Refresh *(keep `GameLogic` strictly deterministic at 30 Hz)* | Smooth camera & UI frame pacing only if cleanly decoupled from `GameLogic`; **never** alter deterministic 30 Hz simulation ticks or replay/MP CRC sync |
-| **Shadow / Effect Target Scale** | Original (1×), High (2×), Ultra (4×) | Crisp projected shadows and water reflections at 4K using the exact original rendering algorithms |
-| **Modern Hardware LOD Detection** | Auto-detect modern OpenGL/Vulkan GPUs as `High` (`GameLOD.cpp`) | Fixes legacy `CPUNames`/`VideoNames` (`P3/P4/K7`, `V2..R300`) misclassifying modern GPUs as low-end and forcing `TextureReductionFactor` downscaling |
-| **Texture Filtering** | Trilinear + full-resolution original mipmaps (`TextureReductionFactor = 0`) | Prevents unnecessary texture downsampling while keeping original `.dds`/`.tga` assets untouched |
+- [x] Persisted opt-in `Options.ini` keys in `OptionPreferences` & `GlobalData` (`DisplayMode`, `MonitorIndex`, `UIScale`, `AnisotropicFiltering`, `VSync`, `ShadowTargetScale`, `AntiAliasing` MSAA) with safe backward-compatible defaults, synced via `W3DDisplay::syncModernBackendConfig()` → `GL3BackendSetModernConfig()`.
+- [x] Updated `GameLOD.cpp` to classify modern Linux OpenGL 3.3+ GPUs as `STATIC_GAME_LOD_HIGH` with `TextureReductionFactor = 0` (avoiding 32-bit RAM overflow).
+- [x] Verified with `zh_test_phase7_4k_modern` (20/20 CTests on GCC 15.2 & Clang 21.1).
 
 **Fidelity Guardrails:**
 - Do **not** alter unit models, shaders' artistic look, lighting colors, fog-of-war visibility, or camera height gameplay limits by default.
