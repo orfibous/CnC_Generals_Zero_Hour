@@ -16,6 +16,35 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "mutex.h"
+#ifndef _WIN32
+#include <mutex>
+#endif
+#include <chrono>
+MutexClass::MutexClass(const char *) : handle(new std::recursive_timed_mutex), locked(0) {}
+MutexClass::~MutexClass() { assert(!locked); delete static_cast<std::recursive_timed_mutex *>(handle); }
+bool MutexClass::Lock(int time)
+{
+    auto &mutex = *static_cast<std::recursive_timed_mutex *>(handle);
+    if (time == WAIT_INFINITE) mutex.lock();
+    else if (!mutex.try_lock_for(std::chrono::milliseconds(time))) return false;
+    ++locked;
+    return true;
+}
+void MutexClass::Unlock() { assert(locked); --locked; static_cast<std::recursive_timed_mutex *>(handle)->unlock(); }
+MutexClass::LockClass::LockClass(MutexClass &m, int time) : mutex(m), failed(!m.Lock(time)) {}
+MutexClass::LockClass::~LockClass() { if (!failed) mutex.Unlock(); }
+CriticalSectionClass::CriticalSectionClass() : handle(new std::recursive_mutex), locked(0) {}
+CriticalSectionClass::~CriticalSectionClass() { assert(!locked); delete static_cast<std::recursive_mutex *>(handle); }
+void CriticalSectionClass::Lock() { static_cast<std::recursive_mutex *>(handle)->lock(); ++locked; }
+void CriticalSectionClass::Unlock() { assert(locked); --locked; static_cast<std::recursive_mutex *>(handle)->unlock(); }
+CriticalSectionClass::LockClass::LockClass(CriticalSectionClass &c) : CriticalSection(c) { c.Lock(); }
+CriticalSectionClass::LockClass::~LockClass() { CriticalSection.Unlock(); }
+
+#else
+
+
 #include "mutex.h"
 #include "wwdebug.h"
 #include <windows.h>
@@ -144,3 +173,5 @@ CriticalSectionClass::LockClass::~LockClass()
 }
 
 
+
+#endif // _WIN32

@@ -6,7 +6,9 @@
 #include "RAWFILE.H"
 #include "registry.h"
 #include "mutex.h"
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
 #include "critsection.h"
+#endif
 #include "thread.h"
 #include "realcrc.h"
 #include "CRC.H"
@@ -14,10 +16,14 @@
 #include "cpudetect.h"
 #include "wwdebug.h"
 #include "wwprofile.h"
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
 #include "FastAllocator.h"
+#endif
 #include "systimer.h"
 #include "TARGA.H"
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
 #include "mixfile.h"
+#endif
 #include "ffactory.h"
 #include "sha.h"
 #include "blowfish.h"
@@ -73,11 +79,20 @@ static void Test_Strings() {
     CHECK(wide.Format(L"%ls %d %.2f",L"value",42,1.25)==13); CHECK(wide==L"value 42 1.25");
     std::wstring long_wide(2000,L'\u03a9'); CHECK(wide.Format(L"%ls",long_wide.c_str())==2000);
     CHECK(wide.Get_Length()==2000); CHECK(wide_copy==L"Hello");
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
     CHECK(wide.Convert_From("caf\xc3\xa9")); CHECK(wide==L"caf\u00e9");
     CHECK(string.Copy_Wide(wide)); CHECK(string=="caf\xc3\xa9");
     CHECK(wide.Convert_From("\xf0\x9f\x98\x80")); CHECK(wide==L"\U0001f600");
     CHECK(string.Copy_Wide(wide)); CHECK(string=="\xf0\x9f\x98\x80");
     CHECK(!wide.Convert_From("\xc0\x80")); CHECK(!wide.Convert_From("\xe2\x82"));
+#else
+    wide.Convert_From("caf\xc3\xa9"); CHECK(wide==L"caf\u00e9");
+    wide.Convert_To(string); CHECK(string=="caf\xc3\xa9");
+    wide.Convert_From("\xf0\x9f\x98\x80"); CHECK(wide==L"\U0001f600");
+    static_cast<const WideStringClass &>(wide).Convert_To(string); CHECK(string=="\xf0\x9f\x98\x80");
+    wide.Convert_From("\xc0\x80"); CHECK(wide==L"\U0001f600");
+    wide.Convert_From("\xe2\x82"); CHECK(wide==L"\U0001f600");
+#endif
     for (int i=0;i<64;++i) { StringClass temporary("temp",true); CHECK(temporary=="temp"); }
 }
 static void Test_Files(const std::string &directory) {
@@ -104,6 +119,7 @@ static void Test_Files(const std::string &directory) {
     RawFileClass writable(legacy.c_str()); CHECK(writable.Open(FileClass::READ|FileClass::WRITE)); CHECK(writable.Seek(0,SEEK_END)==22);
     CHECK(writable.Write("!",1)==1); writable.Close(); CHECK(writable.Size()==23); CHECK(writable.Delete()); CHECK(!input.Is_Available());
 }
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
 static void Test_Mix(const std::string &directory) {
     const std::string payload=directory+"/payload.txt",archive=directory+"/Assets/Runtime.Mix";
     { std::ofstream out(payload); out<<"payload"; }
@@ -121,6 +137,7 @@ static void Test_Mix(const std::string &directory) {
     DynamicVectorClass<StringClass> names; CHECK(updated.Build_Ordered_Filename_List(names)); CHECK(names.Count()==2);
     FileClass *file=updated.Get_File("added.txt"); CHECK(file); char data[8]{}; CHECK(file->Read(data,8)==7); CHECK(std::strcmp(data,"payload")==0); updated.Return_File(file);
 }
+#endif
 static void Test_Registry(const std::string &directory) {
     std::string path=directory+"/config/registry.ini";
     Environment env("CNC_REGISTRY_PATH",path.c_str());
@@ -149,7 +166,11 @@ static void Test_Registry(const std::string &directory) {
     Environment no_override("CNC_REGISTRY_PATH",nullptr);
     Environment xdg("XDG_CONFIG_HOME",(directory+"/xdg").c_str());
     RegistryClass defaults("settings"); CHECK(defaults.Is_Valid()); defaults.Set_Int("n",5);
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
     CHECK(std::filesystem::exists(directory+"/xdg/CnCGeneralsZeroHour/registry.ini"));
+#else
+    CHECK(std::filesystem::exists(directory+"/xdg/CnCGenerals/registry.ini"));
+#endif
 }
 class Worker : public ThreadClass {
 public:
@@ -159,11 +180,16 @@ public:
     void Thread_Function() override { while (running) { ++count; Switch_Thread(); } }
 };
 static void Test_Threads() {
-    FastCriticalSectionClass fast; CriticalSectionClass critical; MutexClass mutex;
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
+    using TestCriticalSection = FastCriticalSectionClass;
+#else
+    using TestCriticalSection = CriticalSectionClass;
+#endif
+    TestCriticalSection fast; CriticalSectionClass critical; MutexClass mutex;
     { CriticalSectionClass::LockClass one(critical),two(critical); }
     { MutexClass::LockClass one(mutex),two(mutex); CHECK(!one.Failed()&&!two.Failed()); }
     int count=0; std::vector<std::thread> threads;
-    for (int t=0;t<4;++t) threads.emplace_back([&] { for (int i=0;i<2000;++i) { FastCriticalSectionClass::LockClass lock(fast); ++count; } });
+    for (int t=0;t<4;++t) threads.emplace_back([&] { for (int i=0;i<2000;++i) { TestCriticalSection::LockClass lock(fast); ++count; } });
     for (auto &thread:threads) thread.join(); CHECK(count==8000);
     std::atomic<bool> failed{false};
     { MutexClass::LockClass lock(mutex);
@@ -182,6 +208,7 @@ static void Test_Threads() {
     }
 }
 static void Test_Allocator_And_Profile() {
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
     auto *allocator=FastAllocatorGeneral::Get_Allocator();
     const auto before=allocator->Get_Total_Allocation_Count();
     for (unsigned size : {0u,1u,16u,127u,512u,2048u,5000u}) {
@@ -193,6 +220,7 @@ static void Test_Allocator_And_Profile() {
         block=allocator->Realloc(block,6000); CHECK(block); CHECK(allocator->Realloc(block,0)==nullptr);
     }
     CHECK(allocator->Get_Total_Allocation_Count()==before);
+#endif
     BooleanVectorClass bits(16); bits.Reset(); CHECK(bits.First_True()==-1); CHECK(bits.First_False()==0);
     bits[9]=true; CHECK(bits.First_True()==9); bits.Set(); CHECK(bits.First_False()==-1);
     SysTimeClass timer; timer.Reset(); ThreadClass::Sleep_Ms(2); CHECK(timer.Get()>=1 && timer.Get()<1000);
@@ -247,6 +275,10 @@ static void Test_Codecs() {
 }
 int main() {
     TemporaryDirectory directory;
-    Test_Strings(); Test_Files(directory.path); Test_Mix(directory.path); Test_Registry(directory.path); Test_Threads(); Test_Allocator_And_Profile(); Test_Codecs();
+    Test_Strings(); Test_Files(directory.path);
+#ifdef CNC_HAVE_WWLIB_EXTENSIONS
+    Test_Mix(directory.path);
+#endif
+    Test_Registry(directory.path); Test_Threads(); Test_Allocator_And_Profile(); Test_Codecs();
     std::puts("WWLib runtime tests passed");
 }

@@ -484,6 +484,9 @@ public:
 template <class ObjectType>
 class PriorityMultiListIterator : public MultiListIterator<ObjectType>
 {
+    using MultiListIterator<ObjectType>::First;
+    using MultiListIterator<ObjectType>::CurNode;
+    using MultiListIterator<ObjectType>::Remove_Current_Object;
 public:
 	PriorityMultiListIterator(MultiListClass<ObjectType> *list)
 		:	OriginalHead (NULL),

@@ -13,16 +13,14 @@ if(NOT TARGET PkgConfig::FONTCONFIG)
 endif()
 
 # ------------------------------------------------------------------------------
-# WW3D2 (109 runtime .cpp sources from ww3d2.dsp)
+# WW3D2 (103 Base Generals / 109 Zero Hour runtime DSP sources)
 # ------------------------------------------------------------------------------
 add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/aabtree.cpp"
     "${ww3d2_dir}/aabtreebuilder.cpp"
     "${ww3d2_dir}/agg_def.cpp"
-    "${ww3d2_dir}/animatedsoundmgr.cpp"
     "${ww3d2_dir}/animobj.cpp"
     "${ww3d2_dir}/assetmgr.cpp"
-    "${ww3d2_dir}/assetstatus.cpp"
     "${ww3d2_dir}/bitmaphandler.cpp"
     "${ww3d2_dir}/bmp2d.cpp"
     "${ww3d2_dir}/boxrobj.cpp"
@@ -41,7 +39,6 @@ add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/dx8indexbuffer.cpp"
     "${ww3d2_dir}/dx8polygonrenderer.cpp"
     "${ww3d2_dir}/dx8renderer.cpp"
-    "${ww3d2_dir}/dx8rendererdebugger.cpp"
     "${ww3d2_dir}/dx8texman.cpp"
     "${ww3d2_dir}/dx8vertexbuffer.cpp"
     "${ww3d2_dir}/dx8webbrowser.cpp"
@@ -64,7 +61,6 @@ add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/light.cpp"
     "${ww3d2_dir}/lightenvironment.cpp"
     "${ww3d2_dir}/line3d.cpp"
-    "${ww3d2_dir}/linegrp.cpp"
     "${ww3d2_dir}/mapper.cpp"
     "${ww3d2_dir}/matinfo.cpp"
     "${ww3d2_dir}/matpass.cpp"
@@ -105,7 +101,6 @@ add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/sortingrenderer.cpp"
     "${ww3d2_dir}/soundrobj.cpp"
     "${ww3d2_dir}/sphereobj.cpp"
-    "${ww3d2_dir}/static_sort_list.cpp"
     "${ww3d2_dir}/statistics.cpp"
     "${ww3d2_dir}/streak.cpp"
     "${ww3d2_dir}/streakRender.cpp"
@@ -114,7 +109,6 @@ add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/texfcach.cpp"
     "${ww3d2_dir}/texproject.cpp"
     "${ww3d2_dir}/texture.cpp"
-    "${ww3d2_dir}/texturefilter.cpp"
     "${ww3d2_dir}/textureloader.cpp"
     "${ww3d2_dir}/texturethumbnail.cpp"
     "${ww3d2_dir}/txt.cpp"
@@ -126,6 +120,14 @@ add_library(${prefix}_ww3d2 STATIC
     "${ww3d2_dir}/ww3d.cpp"
     "${ww3d2_dir}/ww3dformat.cpp"
 )
+
+# Zero Hour extends the Base renderer with six additional translation units.
+foreach(source animatedsoundmgr.cpp assetstatus.cpp dx8rendererdebugger.cpp
+               linegrp.cpp static_sort_list.cpp texturefilter.cpp)
+    if(EXISTS "${ww3d2_dir}/${source}")
+        target_sources(${prefix}_ww3d2 PRIVATE "${ww3d2_dir}/${source}")
+    endif()
+endforeach()
 
 target_include_directories(${prefix}_ww3d2 PUBLIC
     "${ww3d2_dir}"
@@ -159,96 +161,99 @@ target_compile_options(${prefix}_ww3d2 PRIVATE
 # ------------------------------------------------------------------------------
 # wwshade (23 runtime .cpp sources from wwshade.dsp + generated *_code.h)
 # ------------------------------------------------------------------------------
-find_package(Python3 REQUIRED COMPONENTS Interpreter)
+if(EXISTS "${wwshade_dir}")
+    find_package(Python3 REQUIRED COMPONENTS Interpreter)
 
-set(wwshade_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}_wwshade_generated")
-set(wwshade_shader_files
-    shd6bumpdiff.vsh
-    shd6bumpspec.vsh
-    shd7bumpdiffpass0.vsh
-    shd7bumpdiffpass1.vsh
-    shd7bumpspecpass0.vsh
-    shd7bumpspecpass1.vsh
-    shd8bumpdiff.vsh
-    shd8bumpdiff.psh
-    shd8ssbumpdiff.vsh
-    shd8ssbumpdiff.psh
-    shd8bumpspec.vsh
-    shd8bumpspec.psh
-    shd8ssbumpspec.vsh
-    shd8ssbumpspec.psh
-)
-
-set(wwshade_generated_headers)
-foreach(shd_file IN LISTS wwshade_shader_files)
-    set(shd_in "${wwshade_dir}/${shd_file}")
-    set(shd_out "${wwshade_gen_dir}/${shd_file}_code.h")
-    add_custom_command(
-        OUTPUT "${shd_out}"
-        COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/shdpp.py" "${shd_in}" "${shd_out}"
-        DEPENDS "${shd_in}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/shdpp.py"
-        COMMENT "Preprocessing WWShade shader ${shd_file}"
-        VERBATIM
+    set(wwshade_gen_dir "${CMAKE_CURRENT_BINARY_DIR}/${prefix}_wwshade_generated")
+    set(wwshade_shader_files
+        shd6bumpdiff.vsh
+        shd6bumpspec.vsh
+        shd7bumpdiffpass0.vsh
+        shd7bumpdiffpass1.vsh
+        shd7bumpspecpass0.vsh
+        shd7bumpspecpass1.vsh
+        shd8bumpdiff.vsh
+        shd8bumpdiff.psh
+        shd8ssbumpdiff.vsh
+        shd8ssbumpdiff.psh
+        shd8bumpspec.vsh
+        shd8bumpspec.psh
+        shd8ssbumpspec.vsh
+        shd8ssbumpspec.psh
     )
-    list(APPEND wwshade_generated_headers "${shd_out}")
-endforeach()
 
-add_library(${prefix}_wwshade STATIC
-    "${wwshade_dir}/shd6bumpdiff.cpp"
-    "${wwshade_dir}/shd6bumpspec.cpp"
-    "${wwshade_dir}/shd7bumpdiff.cpp"
-    "${wwshade_dir}/shd7bumpspec.cpp"
-    "${wwshade_dir}/shd8bumpdiff.cpp"
-    "${wwshade_dir}/shd8bumpspec.cpp"
-    "${wwshade_dir}/shdbumpdiff.cpp"
-    "${wwshade_dir}/shdbumpspec.cpp"
-    "${wwshade_dir}/shdcubemap.cpp"
-    "${wwshade_dir}/shddef.cpp"
-    "${wwshade_dir}/shddeffactory.cpp"
-    "${wwshade_dir}/shddefmanager.cpp"
-    "${wwshade_dir}/shdforcelinks.cpp"
-    "${wwshade_dir}/shdglossmask.cpp"
-    "${wwshade_dir}/shdhwshader.cpp"
-    "${wwshade_dir}/shdinterface.cpp"
-    "${wwshade_dir}/shdlegacyw3d.cpp"
-    "${wwshade_dir}/shdlib.cpp"
-    "${wwshade_dir}/shdloader.cpp"
-    "${wwshade_dir}/shdmesh.cpp"
-    "${wwshade_dir}/shdrenderer.cpp"
-    "${wwshade_dir}/shdsubmesh.cpp"
-    "${wwshade_dir}/shdsimple.cpp"
-    ${wwshade_generated_headers}
-)
+    set(wwshade_generated_headers)
+    foreach(shd_file IN LISTS wwshade_shader_files)
+        set(shd_in "${wwshade_dir}/${shd_file}")
+        set(shd_out "${wwshade_gen_dir}/${shd_file}_code.h")
+        add_custom_command(
+            OUTPUT "${shd_out}"
+            COMMAND "${Python3_EXECUTABLE}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/shdpp.py" "${shd_in}" "${shd_out}"
+            DEPENDS "${shd_in}" "${CMAKE_CURRENT_SOURCE_DIR}/scripts/shdpp.py"
+            COMMENT "Preprocessing WWShade shader ${shd_file}"
+            VERBATIM
+        )
+        list(APPEND wwshade_generated_headers "${shd_out}")
+    endforeach()
 
-target_include_directories(${prefix}_wwshade
-    PUBLIC
-        "${wwshade_dir}"
-        "${ww3d2_dir}"
-        "${wwvegas_dir}"
-        "${code_dir}/GameEngine/Include"
-    PRIVATE
-        "${wwshade_gen_dir}"
-)
+    add_library(${prefix}_wwshade STATIC
+        "${wwshade_dir}/shd6bumpdiff.cpp"
+        "${wwshade_dir}/shd6bumpspec.cpp"
+        "${wwshade_dir}/shd7bumpdiff.cpp"
+        "${wwshade_dir}/shd7bumpspec.cpp"
+        "${wwshade_dir}/shd8bumpdiff.cpp"
+        "${wwshade_dir}/shd8bumpspec.cpp"
+        "${wwshade_dir}/shdbumpdiff.cpp"
+        "${wwshade_dir}/shdbumpspec.cpp"
+        "${wwshade_dir}/shdcubemap.cpp"
+        "${wwshade_dir}/shddef.cpp"
+        "${wwshade_dir}/shddeffactory.cpp"
+        "${wwshade_dir}/shddefmanager.cpp"
+        "${wwshade_dir}/shdforcelinks.cpp"
+        "${wwshade_dir}/shdglossmask.cpp"
+        "${wwshade_dir}/shdhwshader.cpp"
+        "${wwshade_dir}/shdinterface.cpp"
+        "${wwshade_dir}/shdlegacyw3d.cpp"
+        "${wwshade_dir}/shdlib.cpp"
+        "${wwshade_dir}/shdloader.cpp"
+        "${wwshade_dir}/shdmesh.cpp"
+        "${wwshade_dir}/shdrenderer.cpp"
+        "${wwshade_dir}/shdsubmesh.cpp"
+        "${wwshade_dir}/shdsimple.cpp"
+        ${wwshade_generated_headers}
+    )
 
-target_link_libraries(${prefix}_wwshade
-    PUBLIC
-        ${prefix}_ww3d2
-        cnc_render_backend
-        ${prefix}_wwlib
-        ${prefix}_wwdebug
-        ${prefix}_wwmath
-        ${prefix}_wwsaveload
-        ${prefix}_wwutil
-)
+    target_include_directories(${prefix}_wwshade
+        PUBLIC
+            "${wwshade_dir}"
+            "${ww3d2_dir}"
+            "${wwvegas_dir}"
+            "${code_dir}/GameEngine/Include"
+        PRIVATE
+            "${wwshade_gen_dir}"
+    )
 
-target_compile_options(${prefix}_wwshade PRIVATE
-    -Wno-write-strings
-    -Wno-unused-variable
-    -Wno-unused-but-set-variable
-    -Wno-sign-compare
-    -Wno-reorder
-    -Wno-switch
-)
+    target_link_libraries(${prefix}_wwshade
+        PUBLIC
+            ${prefix}_ww3d2
+            cnc_render_backend
+            ${prefix}_wwlib
+            ${prefix}_wwdebug
+            ${prefix}_wwmath
+            ${prefix}_wwsaveload
+            ${prefix}_wwutil
+    )
+
+    target_compile_options(${prefix}_wwshade PRIVATE
+        -Wno-write-strings
+        -Wno-unused-variable
+        -Wno-unused-but-set-variable
+        -Wno-sign-compare
+        -Wno-reorder
+        -Wno-switch
+    )
+
+endif() # wwshade is exclusive to Zero Hour.
 
 if(BUILD_TESTING)
     add_executable(${prefix}_test_ww3d2
@@ -256,7 +261,6 @@ if(BUILD_TESTING)
         tests/wwvegas_test_hooks.cpp
     )
     target_link_libraries(${prefix}_test_ww3d2 PRIVATE
-        ${prefix}_wwshade
         ${prefix}_ww3d2
         cnc_render_backend
         ${prefix}_wwmath
@@ -266,6 +270,13 @@ if(BUILD_TESTING)
         ${prefix}_wwdebug
         cnc_platform
     )
+    if(prefix STREQUAL "gen")
+        target_compile_definitions(${prefix}_test_ww3d2 PRIVATE CNC_BASE_GENERALS=1)
+    endif()
+    if(TARGET ${prefix}_wwshade)
+        target_link_libraries(${prefix}_test_ww3d2 PRIVATE ${prefix}_wwshade)
+        target_compile_definitions(${prefix}_test_ww3d2 PRIVATE CNC_HAVE_WWSHADE=1)
+    endif()
     add_test(NAME ${prefix}_test_ww3d2 COMMAND ${prefix}_test_ww3d2)
     set_tests_properties(${prefix}_test_ww3d2 PROPERTIES TIMEOUT 30)
 endif()

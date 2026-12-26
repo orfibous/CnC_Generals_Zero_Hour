@@ -41,6 +41,7 @@
 #ifndef __SOUNDROBJ_H
 #define __SOUNDROBJ_H
 
+#ifdef _WIN32
 #include "rendobj.h"
 #include "wwstring.h"
 #include "proto.h"
@@ -274,6 +275,8 @@ public:
 ///////////////////////////////////////////////////////////////////////////////////
 extern SoundRenderObjLoaderClass		_SoundRenderObjLoader;
 
+
+#endif // _WIN32
 
 #endif //__SOUNDROBJ_H
 

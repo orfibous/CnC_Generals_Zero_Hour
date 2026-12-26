@@ -62,6 +62,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
+#include <algorithm>
 #include "aabtree.h"
 #include "aabtreebuilder.h"
 #include "wwdebug.h"
@@ -182,7 +183,7 @@ AABTreeClass & AABTreeClass::operator = (const AABTreeClass & that)
 	NodeCount = that.NodeCount;
 	if (NodeCount > 0) {
 		Nodes = W3DNEWARRAY CullNodeStruct[NodeCount];
-		memcpy(Nodes,that.Nodes,NodeCount * sizeof(CullNodeStruct));
+		std::copy_n(that.Nodes, NodeCount, Nodes);
 	}
 
 	PolyCount = that.PolyCount;

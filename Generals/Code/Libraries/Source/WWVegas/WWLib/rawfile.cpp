@@ -16,6 +16,131 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "always.h"
+#include "RAWFILE.H"
+#include "linuxfile.h"
+#include <algorithm>
+#include <cerrno>
+#include <climits>
+#include <cstdio>
+#include <ctime>
+#include <filesystem>
+#include <string>
+#include <sys/stat.h>
+#include <utime.h>
+
+namespace {
+using WWLibLinuxFile::Normalized_Path;
+using WWLibLinuxFile::Resolved_Path;
+int File_Length(FILE *file)
+{
+    struct stat status{};
+    if (fstat(fileno(file), &status) != 0 || status.st_size > INT_MAX) return -1;
+    return static_cast<int>(status.st_size);
+}
+}
+RawFileClass::RawFileClass() : Rights(0), BiasStart(0), BiasLength(-1), Handle(nullptr), Date(0), Time(0), Allocated(false) {}
+RawFileClass::RawFileClass(const char *name) : RawFileClass() { Set_Name(name); }
+RawFileClass::RawFileClass(const RawFileClass &other) : RawFileClass(other.File_Name()) {
+    Rights=other.Rights; BiasStart=other.BiasStart; BiasLength=other.BiasLength;
+}
+RawFileClass &RawFileClass::operator=(const RawFileClass &other) {
+    if (this != &other) { Set_Name(other.File_Name()); Rights=other.Rights; BiasStart=other.BiasStart; BiasLength=other.BiasLength; }
+    return *this;
+}
+RawFileClass::~RawFileClass() { Close(); }
+bool RawFileClass::Is_Open() const { return Handle != nullptr; }
+void RawFileClass::Close() { if (Handle) { fclose(Handle); Handle=nullptr; } }
+void RawFileClass::Reset() { Close(); Rights=0; BiasStart=0; BiasLength=-1; Date=Time=0; }
+const char *RawFileClass::Set_Name(const char *name) {
+    std::string normalized=Normalized_Path(name); Reset(); Filename=normalized.c_str(); return Filename;
+}
+int RawFileClass::Open(const char *name, int rights) { Set_Name(name); return Open(rights); }
+int RawFileClass::Open(int rights) {
+    Close(); Rights=rights;
+    const auto path=Resolved_Path(Filename);
+    Handle=fopen(path.c_str(), rights==READ ? "rb" : rights==WRITE ? "wb" : "r+b");
+    if (!Handle && rights==(READ|WRITE) && errno==ENOENT) Handle=fopen(path.c_str(), "w+b");
+    if (Handle && BiasLength!=-1) Seek(0,SEEK_SET);
+    return Handle != nullptr;
+}
+bool RawFileClass::Is_Available(int) {
+    if (Handle) return true;
+    FILE *file=fopen(Resolved_Path(Filename).c_str(), "rb");
+    if (!file) return false;
+    fclose(file); return true;
+}
+int RawFileClass::Create() { if (!Open(WRITE)) return false; Close(); return true; }
+int RawFileClass::Delete() { Close(); return std::remove(Resolved_Path(Filename).c_str())==0; }
+int RawFileClass::Read(void *buffer, int size) {
+    if (!buffer || size<=0) return 0;
+    bool opened=!Is_Open();
+    if (opened && !Open(READ)) return 0;
+    if (BiasLength!=-1) size=std::max(0,std::min(size,BiasLength-Tell()));
+    int count=static_cast<int>(fread(buffer,1,size,Handle));
+    if (opened) Close();
+    return count;
+}
+int RawFileClass::Write(const void *buffer, int size) {
+    if (!buffer || size<=0) return 0;
+    bool opened=!Is_Open();
+    if (opened && !Open(WRITE)) return 0;
+    int count=static_cast<int>(fwrite(buffer,1,size,Handle));
+    if (opened) Close();
+    return count;
+}
+int RawFileClass::Raw_Seek(int pos, int dir) {
+    if (!Handle || fseeko(Handle,pos,dir)!=0) return -1;
+    off_t result=ftello(Handle);
+    return result<0 || result>INT_MAX ? -1 : static_cast<int>(result);
+}
+int RawFileClass::Seek(int pos, int dir) {
+    if (BiasLength==-1) return Raw_Seek(pos,dir);
+    int64_t target=dir==SEEK_SET ? pos : dir==SEEK_END ? int64_t(BiasLength)+pos : int64_t(Raw_Seek(0,SEEK_CUR))-BiasStart+pos;
+    target=std::max<int64_t>(0,std::min<int64_t>(BiasLength,target));
+    int result=Raw_Seek(static_cast<int>(target+BiasStart),SEEK_SET);
+    return result<0 ? result : result-BiasStart;
+}
+int RawFileClass::Size() {
+    if (BiasLength!=-1) return BiasLength;
+    if (Handle) { fflush(Handle); return File_Length(Handle); }
+    FILE *file=fopen(Resolved_Path(Filename).c_str(),"rb");
+    if (!file) return 0;
+    int result=File_Length(file); fclose(file); return result;
+}
+void RawFileClass::Bias(int start, int length) {
+    if (start==0) { BiasStart=0; BiasLength=-1; return; }
+    int available=Size();
+    BiasStart+=start;
+    BiasLength=std::max(0,available-start);
+    if (length>=0) BiasLength=std::min(BiasLength,length);
+    if (Handle) Seek(0,SEEK_SET);
+}
+unsigned long RawFileClass::Get_Date_Time() {
+    struct stat status{};
+    if ((Handle ? fstat(fileno(Handle),&status) : stat(Resolved_Path(Filename).c_str(),&status))!=0) return 0;
+    struct tm value{}; localtime_r(&status.st_mtime,&value);
+    if (value.tm_year<80 || value.tm_year>207) return 0;
+    Date=static_cast<unsigned short>(((value.tm_year-80)<<9)|((value.tm_mon+1)<<5)|value.tm_mday);
+    Time=static_cast<unsigned short>((value.tm_hour<<11)|(value.tm_min<<5)|(value.tm_sec/2));
+    return (uint32_t(Date)<<16)|Time;
+}
+bool RawFileClass::Set_Date_Time(unsigned long value) {
+    struct tm date{};
+    date.tm_year=static_cast<int>(YEAR(value))-1900; date.tm_mon=MONTH(value)-1; date.tm_mday=DAY(value);
+    date.tm_hour=HOUR(value); date.tm_min=MINUTE(value); date.tm_sec=SECOND(value); date.tm_isdst=-1;
+    struct utimbuf times{}; times.actime=times.modtime=mktime(&date);
+    return utime(Resolved_Path(Filename).c_str(),&times)==0;
+}
+void RawFileClass::Error(int, int, const char *) {}
+int RawFileClass::Transfer_Block_Size() { return 4096; }
+void RawFileClass::Attach(void *handle, int rights) { Close(); Handle=static_cast<FILE *>(handle); Rights=rights; BiasStart=0; BiasLength=-1; }
+void RawFileClass::Detach() { Handle=nullptr; }
+
+#else
+
+
 /*********************************************************************************************** 
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               *** 
  *********************************************************************************************** 
@@ -1260,3 +1385,5 @@ void RawFileClass::Detach (void)
 	Handle = NULL_HANDLE;	
 }
 
+
+#endif // _WIN32

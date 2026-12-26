@@ -52,8 +52,13 @@
 
 #include "always.h"
 #include "wwprofile.h"
+#include "thread.h"
 #include "wwdebug.h"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+#endif
 
 
 
@@ -71,8 +76,8 @@
  *=============================================================================================*/
 inline void WWProfile_Get_Ticks(_int64 * ticks)
 {
-#ifdef _UNIX
-	*ticks = 0;
+#ifndef _WIN32
+    *ticks = PlatformGetPerfCounter();
 #else 
 	__asm
 	{
@@ -104,8 +109,8 @@ inline void WWProfile_Get_Ticks(_int64 * ticks)
  *=============================================================================================*/
 inline float WWProfile_Get_Tick_Rate(void)
 {
-#ifdef _UNIX
-	return(0);
+#ifndef _WIN32
+    return static_cast<float>(PlatformGetPerfFrequency());
 #else
 	static float _CPUFrequency = -1.0f;
 	
@@ -318,11 +323,11 @@ static unsigned int				ThreadID = static_cast<unsigned int>(-1);
  *=============================================================================================*/
 void	WWProfileManager::Start_Profile( const char * name )
 {
-	if (::GetCurrentThreadId() != ThreadID) {
+	if (ThreadClass::_Get_Current_Thread_ID() != ThreadID) {
 		return;
 	}
 
-//	int current_thread = ::GetCurrentThreadId();
+//	int current_thread = ThreadClass::_Get_Current_Thread_ID();
 	if (name != CurrentNode->Get_Name()) {
 		CurrentNode = CurrentNode->Get_Sub_Node( name );
 	} 
@@ -345,7 +350,7 @@ void	WWProfileManager::Start_Profile( const char * name )
  *=============================================================================================*/
 void	WWProfileManager::Stop_Profile( void )
 {
-	if (::GetCurrentThreadId() != ThreadID) {
+	if (ThreadClass::_Get_Current_Thread_ID() != ThreadID) {
 		return;
 	}
 
@@ -374,7 +379,7 @@ void	WWProfileManager::Stop_Profile( void )
  *=============================================================================================*/
 void	WWProfileManager::Reset( void )
 { 
-	ThreadID = ::GetCurrentThreadId();
+	ThreadID = ThreadClass::_Get_Current_Thread_ID();
 
 	Root.Reset(); 
 	FrameCounter = 0;

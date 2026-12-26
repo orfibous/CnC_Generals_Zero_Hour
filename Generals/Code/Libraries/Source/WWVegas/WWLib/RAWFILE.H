@@ -48,9 +48,10 @@
 
 // #include	"win.h"
 
-#ifdef _UNIX
+#if !defined(_WIN32)
 #include <stdio.h>
-#include "osdep.h"
+#include "wwstring.h"
+
   #define	NULL_HANDLE	 	NULL	
   #define	HANDLE_TYPE		FILE*	
 #else
@@ -142,7 +143,7 @@ class RawFileClass : public FileClass
 		/*
 		**	This is the low level DOS handle. A -1 indicates an empty condition.
 		*/
-		#ifdef _UNIX
+		#if !defined(_WIN32)
 			FILE*  Handle;
 		#else
 			void * Handle;
@@ -152,7 +153,11 @@ class RawFileClass : public FileClass
 		**	This points to the filename as a NULL terminated string. It may point to either a
 		**	constant or an allocated string as indicated by the "Allocated" flag.
 		*/
+#ifndef _WIN32
+        StringClass Filename;
+#else
 		char const * Filename;
+#endif
 
 		//
 		// file date and time are in the following formats:

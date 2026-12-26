@@ -126,6 +126,9 @@ struct MicroChunkHeader
 };
 
 
+static_assert(sizeof(ChunkHeader) == 8, "Chunk header wire format");
+static_assert(sizeof(MicroChunkHeader) == 2, "Micro chunk header wire format");
+
 /**************************************************************************************
 **
 ** ChunkSaveClass
@@ -377,4 +380,4 @@ private:
 
 
 
-#endif CHUNKIO_H
+#endif // CHUNKIO_H

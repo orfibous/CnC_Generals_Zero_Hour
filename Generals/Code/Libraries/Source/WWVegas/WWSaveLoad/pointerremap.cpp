@@ -37,6 +37,7 @@
 
 #include "pointerremap.h"
 #include "refcount.h"
+#include <functional>
 #include "wwdebug.h"
 
 
@@ -94,7 +95,7 @@ void PointerRemapClass::Process_Request_Table(DynamicVectorClass<PtrRemapStruct>
 
 		// Find the pair which contains the pointer we are looking for as its "old" pointer
 		while (	(pair_index < PointerPairTable.Count()) &&
-					(PointerPairTable[pair_index].OldPointer < pointer_to_remap)  ) 
+					std::less<void *>{}(PointerPairTable[pair_index].OldPointer, pointer_to_remap)  )
 		{
 			pair_index++;
 		}
@@ -119,7 +120,7 @@ void PointerRemapClass::Process_Request_Table(DynamicVectorClass<PtrRemapStruct>
 #ifdef WWDEBUG			
 			const char * file = request_table[pointer_index].File;
 			int line = request_table[pointer_index].Line;
-			WWDEBUG_SAY(("Warning! Failed to re-map pointer! old_ptr = 0x%X  file = %s  line = %d\r\n",(unsigned int)pointer_to_remap,file,line));
+			WWDEBUG_SAY(("Warning! Failed to re-map pointer! old_ptr = %p  file = %s  line = %d\r\n",pointer_to_remap,file,line));
 			WWASSERT( 0 );
 #endif
 		}
@@ -180,7 +181,7 @@ int __cdecl PointerRemapClass::ptr_pair_compare_function(void const * ptr1, void
 	if (old1 == old2) {
 		return(0);
 	}
-	if (old1 < old2) {
+	if (std::less<void *>{}(old1, old2)) {
 		return(-1);
 	}
 	return(1);
@@ -201,7 +202,7 @@ int __cdecl PointerRemapClass::ptr_request_compare_function(void const * ptr1, v
 	if (old1 == old2) {
 		return(0);
 	}
-	if (old1 < old2) {
+	if (std::less<void *>{}(old1, old2)) {
 		return(-1);
 	}
 	return(1);

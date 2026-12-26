@@ -45,7 +45,7 @@
 #include "mesh.h"
 
 
-inline DWORD F2DW( FLOAT f ) { return *((DWORD*)&f); }
+inline DWORD F2DW( float f ) { DWORD d; memcpy(&d, &f, sizeof(d)); return d; }
 
 
 // HY 1/26/01

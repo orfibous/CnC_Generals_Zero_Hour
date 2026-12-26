@@ -16,6 +16,72 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "thread.h"
+#include <chrono>
+#include <cstdio>
+#include <cstring>
+#include <functional>
+#include <map>
+#include <mutex>
+#include <string>
+namespace {
+struct ThreadRegistry { std::mutex mutex; std::map<unsigned,std::string> names; };
+ThreadRegistry &Registry() { static ThreadRegistry registry; return registry; }
+}
+
+ThreadClass::ThreadClass(const char *name)
+    : running(false), thread_priority(0)
+{
+    std::snprintf(ThreadName, sizeof(ThreadName), "%s", name ? name : "No name");
+}
+ThreadClass::~ThreadClass() { Stop(); }
+void ThreadClass::Internal_Thread_Function(void *parameters)
+{
+    auto *self = static_cast<ThreadClass *>(parameters);
+    self->ThreadID = _Get_Current_Thread_ID();
+    { std::lock_guard<std::mutex> lock(Registry().mutex); Registry().names[self->ThreadID]=self->ThreadName; }
+    self->Thread_Function();
+    { std::lock_guard<std::mutex> lock(Registry().mutex); Registry().names.erase(self->ThreadID); }
+    self->ThreadID = 0;
+    self->running = false;
+    self->active = false;
+}
+void ThreadClass::Execute()
+{
+    assert(!active);
+    if (active) return;
+    if (worker.joinable()) worker.join();
+    running = true;
+    active = true;
+    try { worker = std::thread(&Internal_Thread_Function, this); }
+    catch (...) { running = false; active = false; throw; }
+}
+void ThreadClass::Stop(unsigned)
+{
+    // Cooperative cancellation: forcibly terminating a C++ thread would strand locks.
+    running = false;
+    if (worker.joinable() && worker.get_id() != std::this_thread::get_id()) worker.join();
+}
+void ThreadClass::Set_Priority(int priority) { thread_priority = priority; }
+void ThreadClass::Sleep_Ms(unsigned ms) { std::this_thread::sleep_for(std::chrono::milliseconds(ms)); }
+void ThreadClass::Switch_Thread() { std::this_thread::yield(); }
+unsigned ThreadClass::_Get_Current_Thread_ID()
+{
+    return static_cast<unsigned>(std::hash<std::thread::id>{}(std::this_thread::get_id()));
+}
+bool ThreadClass::Is_Running() { return active.load(); }
+int ThreadClass::Get_Thread_By_Index(int index, char *name) {
+    std::lock_guard<std::mutex> lock(Registry().mutex);
+    if (index<0 || static_cast<size_t>(index)>=Registry().names.size()) return 0;
+    auto entry=Registry().names.begin(); std::advance(entry,index);
+    if (name) std::strcpy(name,entry->second.c_str());
+    return static_cast<int>(entry->first);
+}
+
+#else
+
+
 #define _WIN32_WINNT 0x0400
 
 #include "thread.h"
@@ -121,3 +187,5 @@ bool ThreadClass::Is_Running()
 {
 	return !!handle;
 }
+
+#endif // _WIN32

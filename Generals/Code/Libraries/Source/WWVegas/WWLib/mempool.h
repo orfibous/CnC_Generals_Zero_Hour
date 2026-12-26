@@ -52,6 +52,7 @@
 
 #include "bittype.h"
 #include "wwdebug.h"
+#include <cstring>
 #include <stdlib.h>
 #include <stddef.h>
 
@@ -89,7 +90,7 @@ public:
 protected:
 
 	T	*		FreeListHead;			
-	uint32 *	BlockListHead;			
+	void *	BlockListHead;
 	int		FreeObjectCount;
 	int		TotalObjectCount;
 
@@ -145,7 +146,11 @@ private:
 	static void		operator delete[] (void * memory);
 
 	// This must be staticly declared by user
-	static ObjectPoolClass<T,BLOCK_SIZE>	Allocator;
+	#ifdef _WIN32
+    static ObjectPoolClass<T,BLOCK_SIZE> Allocator;
+#else
+    inline static ObjectPoolClass<T,BLOCK_SIZE> Allocator{};
+#endif
 
 };
 
@@ -154,8 +159,12 @@ private:
 ** Macro to declare the allocator for your class.  Put this in the cpp file for
 ** the class.
 */
+#ifdef _WIN32
 #define DEFINE_AUTO_POOL(T,BLOCKSIZE) \
 ObjectPoolClass<T,BLOCKSIZE> AutoPoolClass<T,BLOCKSIZE>::Allocator
+#else
+#define DEFINE_AUTO_POOL(T,BLOCKSIZE)
+#endif
 
 
 
@@ -203,8 +212,9 @@ ObjectPoolClass<T,BLOCK_SIZE>::~ObjectPoolClass(void)
 	// delete all of the blocks we allocated
 	int block_count = 0;
 	while (BlockListHead != NULL) {
-		uint32 * next_block = *(uint32 **)BlockListHead;
-		::operator delete(BlockListHead);
+		void *next_block;
+		std::memcpy(&next_block, BlockListHead, sizeof(next_block));
+		::operator delete(BlockListHead, std::align_val_t{alignof(T) > alignof(void *) ? alignof(T) : alignof(void *)});
 		BlockListHead = next_block;
 		block_count++;
 	}
@@ -277,24 +287,29 @@ T * ObjectPoolClass<T,BLOCK_SIZE>::Allocate_Object_Memory(void)
 	if ( FreeListHead == 0 ) {  
 
 		// No free objects, allocate another block
-		uint32 * tmp_block_head = BlockListHead;
-		BlockListHead = (uint32*)::operator new( sizeof(T) * BLOCK_SIZE + sizeof(uint32 *));
+		static_assert(sizeof(T) >= sizeof(T *), "Pool objects must hold a free-list pointer");
+		constexpr size_t alignment = alignof(T) > alignof(void *) ? alignof(T) : alignof(void *);
+		constexpr size_t header_size = (sizeof(void *) + alignment - 1) / alignment * alignment;
+		void *tmp_block_head = BlockListHead;
+		BlockListHead = ::operator new(sizeof(T) * BLOCK_SIZE + header_size, std::align_val_t{alignment});
 		// Link this block into the block list
-		*(void **)BlockListHead = tmp_block_head;
+		std::memcpy(BlockListHead, &tmp_block_head, sizeof(tmp_block_head));
 
 		// Link the objects in the block into the free object list
-		FreeListHead = (T*)(BlockListHead + 1);
+		FreeListHead = reinterpret_cast<T *>(static_cast<unsigned char *>(BlockListHead) + header_size);
 		for ( int i = 0; i < BLOCK_SIZE; i++ ) {	
-			*(T**)(&(FreeListHead[i])) = &(FreeListHead[i+1]);	// link up the elements
+			T *next = &FreeListHead[i+1];
+			std::memcpy(static_cast<void *>(&FreeListHead[i]), &next, sizeof(next));	// link up the elements
 		}
-		*(T**)(&(FreeListHead[BLOCK_SIZE-1])) = 0;				// Mark the end
+		T *end = nullptr;
+		std::memcpy(static_cast<void *>(&FreeListHead[BLOCK_SIZE-1]), &end, sizeof(end));				// Mark the end
 
 		FreeObjectCount += BLOCK_SIZE;
 		TotalObjectCount += BLOCK_SIZE;
 	}
 
 	T * obj = FreeListHead;						// Get the next free object
-	FreeListHead = *(T**)(FreeListHead);	// Bump the Head
+	std::memcpy(&FreeListHead, static_cast<const void *>(FreeListHead), sizeof(FreeListHead));	// Bump the Head
 	FreeObjectCount--;
 	return obj;										
 }
@@ -316,7 +331,7 @@ template<class T,int BLOCK_SIZE>
 void ObjectPoolClass<T,BLOCK_SIZE>::Free_Object_Memory(T * obj)
 {
 	WWASSERT(obj != NULL);
-	*(T**)(obj) = FreeListHead;		// Link to the Head
+	std::memcpy(static_cast<void *>(obj), &FreeListHead, sizeof(FreeListHead));		// Link to the Head
 	FreeListHead = obj;					// Set the Head
 	FreeObjectCount++;
 }

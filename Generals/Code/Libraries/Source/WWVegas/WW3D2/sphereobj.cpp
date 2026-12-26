@@ -130,7 +130,7 @@ SphereRenderObjClass::SphereRenderObjClass(void)
 	Generate_Shared_Mesh_Arrays ( Vector );
 
 	Orientation.Make_Identity();
-	memset(Name,0,sizeof(Name));
+	memset(static_cast<void *>(Name),0,sizeof(Name));
 
 	Init_Material ();
 
@@ -1022,13 +1022,13 @@ PrototypeClass * SphereLoaderClass::Load_W3D(ChunkLoadClass & cload)
 */
 SpherePrototypeClass::SpherePrototypeClass (void)
 {
-	::memset (&Definition, 0, sizeof (Definition));
+	::memset(static_cast<void *>(&Definition), 0, sizeof (Definition));
 	return ;
 }
 
 SpherePrototypeClass::SpherePrototypeClass(SphereRenderObjClass *sphere)
 {
-	::memset (&Definition, 0, sizeof (Definition));	
+	::memset(static_cast<void *>(&Definition), 0, sizeof (Definition));
 	::strcpy (Definition.Name, sphere->Get_Name ());
 
 	Definition.DefaultAlpha = sphere->Get_Default_Alpha ();
@@ -1454,7 +1454,8 @@ void SphereMeshClass::Generate(float radius, int slices, int stacks)
 	fans = W3DNEWARRAY int[fan_size * fan_ct];
 	
 	// Do Fan #1
-	for (int ct = 0; ct < fan_size; ct++) {
+	int ct;
+	for (ct = 0; ct < fan_size; ct++) {
 		fans[ct] = ct;
 	}
 	//fans[ct] = 1;
@@ -1552,7 +1553,7 @@ void SphereMeshClass::Generate(float radius, int slices, int stacks)
 	}
 
 	// Make Sure ptr is where I expect it to be
-	WWASSERT(((int)out) == ((int)(tri_poly + face_ct)));
+	WWASSERT(out == (tri_poly + face_ct));
 
 	//
 	//	Fill in the DCG array

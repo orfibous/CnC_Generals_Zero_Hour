@@ -35,6 +35,7 @@
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
 
+#ifdef _WIN32
 #include "soundrobj.h"
 #include "AudibleSound.h"
 #include "Sound3D.h"
@@ -766,3 +767,5 @@ SoundRenderObjLoaderClass::Load_W3D (ChunkLoadClass &cload)
 }
 
 
+
+#endif // _WIN32

@@ -43,8 +43,9 @@
 
 #ifndef __STRTOK_R_H__
 #define __STRTOK_R_H__
+#include <string.h>
 
-#ifndef _UNIX
+#ifdef _WIN32
 char *strtok_r(char *strptr, const char *delimiters, char **lasts);
 #endif
 

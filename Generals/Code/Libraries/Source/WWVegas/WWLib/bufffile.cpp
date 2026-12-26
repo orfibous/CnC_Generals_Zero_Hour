@@ -108,6 +108,12 @@ void BufferedFileClass::Close(void)
  *=============================================================================================*/
 int BufferedFileClass::Read(void * buffer, int size)
 {
+#ifndef _WIN32
+    if (!buffer || size<=0) return 0;
+    // RawFile's convenience open/close can invalidate this class's read buffer.
+    // Closed-file reads go directly to the caller's storage before allocating a cache.
+    if (!Is_Open()) return BASECLASS::Read(buffer,size);
+#endif
 	int read = 0;
 
 	// If there is anything in the buffer, copy it in.

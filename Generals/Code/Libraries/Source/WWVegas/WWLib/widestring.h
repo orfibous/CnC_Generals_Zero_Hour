@@ -47,6 +47,10 @@
 #include "wwdebug.h"
 #include "win.h"
 #include "wwstring.h"
+#ifndef _WIN32
+#include "utf8.h"
+#include <stdexcept>
+#endif
 #include <wchar.h>
 #ifdef _UNIX
 #include "osdep.h"
@@ -112,7 +116,7 @@ public:
 
 	void			Erase (int start_index, int char_count);
 	int _cdecl  Format (const WCHAR *format, ...);
-	int _cdecl  Format_Args (const WCHAR *format, const va_list & arg_list );
+	int _cdecl  Format_Args (const WCHAR *format, va_list arg_list );
 	void			Convert_From (const char *text);
 	void			Convert_To (StringClass &string);
 	void			Convert_To (StringClass &string) const;
@@ -723,6 +727,23 @@ WideStringClass::Store_Length (int length)
 ///////////////////////////////////////////////////////////////////
 // Convert_From
 ///////////////////////////////////////////////////////////////////
+#ifndef _WIN32
+inline void WideStringClass::Convert_From(const char *text)
+{
+    if (!text) return;
+    try { *this = WWLibUTF8::To_Wide(text).c_str(); }
+    catch (const std::range_error &) { }
+}
+inline void WideStringClass::Convert_To(StringClass &string) const
+{
+    try { string = WWLibUTF8::From_Wide(m_Buffer).c_str(); }
+    catch (const std::range_error &) { }
+}
+inline void WideStringClass::Convert_To(StringClass &string)
+{
+    static_cast<const WideStringClass *>(this)->Convert_To(string);
+}
+#else
 inline void	
 WideStringClass::Convert_From(const char * text)
 {
@@ -789,6 +810,8 @@ WideStringClass::Convert_To (StringClass &string) const
 
 	return ;
 }
+
+#endif
 
 #endif //__WIDESTRING_H
 

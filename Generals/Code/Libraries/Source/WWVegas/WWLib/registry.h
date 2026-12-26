@@ -47,6 +47,9 @@
 #include "Vector.H"
 #include "wwstring.h"
 #include "widestring.h"
+#ifndef _WIN32
+#include <string>
+#endif
 
 /*
 **
@@ -54,7 +57,17 @@
 class	RegistryClass {
 public:
 	// Constructor & Destructor
+#ifdef _WIN32
 	RegistryClass( const char * sub_key );
+#else
+    RegistryClass(const char *sub_key, bool create = true);
+    static bool Exists(const char *sub_key);
+    static void Set_Read_Only(bool locked) { IsLocked = locked; }
+    static void Delete_Registry_Tree(char *path);
+    static void Save_Registry(const char *filename, char *path);
+    static void Load_Registry(const char *filename, char *old_path, char *new_path);
+    void Delete_All_Values() { Deleta_All_Values(); }
+#endif
 	~RegistryClass( void );
 
 	bool	Is_Valid( void )		{ return IsValid; }
@@ -94,7 +107,13 @@ public:
 	void	Deleta_All_Values( void );
 
 private:
+#ifdef _WIN32
 	int	Key;
+#else
+    std::string KeyPath;
+    std::string StorePath;
+    static bool IsLocked;
+#endif
 	bool	IsValid;
 };
 

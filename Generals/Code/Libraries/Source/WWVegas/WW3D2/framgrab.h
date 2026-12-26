@@ -50,6 +50,7 @@
 #pragma warning (push, 3)	// (gth) system headers complain at warning level 4...
 #endif
 
+#ifdef _WIN32
 #ifndef _WINDOWS_
 #include "windows.h"
 #endif
@@ -60,6 +61,9 @@
 
 #ifndef _INC_VFW
 #include "vfw.h"
+#endif
+#else
+#include "Platform/PlatformCompat.h"
 #endif
 
 #if defined (_MSC_VER)
@@ -100,11 +104,17 @@ protected:
 	void GrabRawFrame(void *BitmapPointer);
 
 	// avi settings
+#ifdef _WIN32
 	PAVIFILE				AVIFile;  
 	long					*Bitmap;
 	PAVISTREAM			Stream;     
 	AVISTREAMINFO		AVIStreamInfo;
 	BITMAPINFOHEADER	BitmapInfoHeader; 
+#else
+	void					*AVIFile;
+	long					*Bitmap;
+	void					*Stream;
+#endif
 
 	// general purpose cleanup routine
 	void CleanupAVI();

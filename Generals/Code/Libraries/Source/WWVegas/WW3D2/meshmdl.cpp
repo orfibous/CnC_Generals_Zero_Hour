@@ -397,7 +397,8 @@ void MeshModelClass::get_deformed_screenspace_vertices(Vector4 *dst_vert,const R
 			Matrix4 tm = prj * htree->Get_Transform(idx);
 
 			// Count equal matrices (the vertices should be pre-sorted by matrices they use)
-			for (int cnt = vi; cnt < vertex_count; cnt++) if (idx!=bonelink[cnt]) break;
+			int cnt;
+			for (cnt = vi; cnt < vertex_count; cnt++) if (idx!=bonelink[cnt]) break;
 
 			// Transform to screenspace (x,y,z,w)
 			VectorProcessorClass::Transform(
@@ -728,7 +729,7 @@ void GapFillerClass::Shrink_Buffers()
 
 	// Shrink the polygon array
 	Vector3i* new_polygon_array=W3DNEWARRAY Vector3i[PolygonCount];
-	memcpy(new_polygon_array,PolygonArray,PolygonCount*sizeof(Vector3i));
+	memcpy(static_cast<void *>(new_polygon_array),PolygonArray,PolygonCount*sizeof(Vector3i));
 	delete[] PolygonArray;
 	PolygonArray=new_polygon_array;
 
@@ -737,7 +738,7 @@ void GapFillerClass::Shrink_Buffers()
 			if (TextureArray[pass][stage]) {
 				// Shrink the texture array
 				TextureClass** new_texture_array=W3DNEWARRAY TextureClass*[PolygonCount];
-				memcpy(new_texture_array,TextureArray[pass][stage],PolygonCount*sizeof(TextureClass*));
+				memcpy(static_cast<void *>(new_texture_array),TextureArray[pass][stage],PolygonCount*sizeof(TextureClass*));
 				delete[] TextureArray[pass][stage];
 				TextureArray[pass][stage]=new_texture_array;
 			}
@@ -746,7 +747,7 @@ void GapFillerClass::Shrink_Buffers()
 		if (MaterialArray[pass]) {
 			// Shrink the material array
 			VertexMaterialClass** new_material_array=W3DNEWARRAY VertexMaterialClass*[PolygonCount];
-			memcpy(new_material_array,MaterialArray[pass],PolygonCount*sizeof(VertexMaterialClass*));
+			memcpy(static_cast<void *>(new_material_array),MaterialArray[pass],PolygonCount*sizeof(VertexMaterialClass*));
 			delete[] MaterialArray[pass];
 			MaterialArray[pass]=new_material_array;
 		}
@@ -754,7 +755,7 @@ void GapFillerClass::Shrink_Buffers()
 		if (ShaderArray[pass]) {
 			// Shrink the shader array
 			ShaderClass* new_shader_array=W3DNEWARRAY ShaderClass[PolygonCount];
-			memcpy(new_shader_array,ShaderArray[pass],PolygonCount*sizeof(ShaderClass));
+			memcpy(static_cast<void *>(new_shader_array),ShaderArray[pass],PolygonCount*sizeof(ShaderClass));
 			delete[] ShaderArray[pass];
 			ShaderArray[pass]=new_shader_array;
 		}
@@ -793,7 +794,7 @@ void MeshModelClass::Init_For_NPatch_Rendering()
 		}
 	}
 
-	for (i=0;i<polygon_count;++i) {
+	for (int i=0;i<polygon_count;++i) {
 		bool duplicates[3];
 		duplicates[0]=DuplicateLocationHash.Exists(locations[polygon_indices[i][0]]);
 		duplicates[1]=DuplicateLocationHash.Exists(locations[polygon_indices[i][1]]);

@@ -27,6 +27,10 @@
 #endif
 
 #include "always.h"
+#ifndef _WIN32
+#include <atomic>
+#include <thread>
+#endif
 
 
 // ****************************************************************************
@@ -46,7 +50,12 @@
 class ThreadClass
 {
 public:
+#ifdef _WIN32
 	ThreadClass();
+#else
+    ThreadClass(const char *name = NULL);
+    static int Get_Thread_By_Index(int index, char *name = NULL);
+#endif
 	virtual ~ThreadClass();
 
 	// Execute Thread_Function(). Note that only one instance can be executed at a time.
@@ -75,11 +84,22 @@ protected:
 	// User defined thread function. The thread function should check for "running" flag every now and then
 	// and exit the thread if running is false.
 	virtual void Thread_Function() = 0;
+#ifdef _WIN32
 	volatile bool running;
+#else
+    std::atomic<bool> running;
+    char ThreadName[64];
+    std::atomic<unsigned> ThreadID{0};
+#endif
 
 private:
 	static void __cdecl Internal_Thread_Function(void*);
+#ifdef _WIN32
 	volatile unsigned long handle;
+#else
+    std::thread worker;
+    std::atomic<bool> active{false};
+#endif
 	int thread_priority;
 };
 

@@ -16,6 +16,17 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "systimer.h"
+SysTimeClass SystemTime;
+SysTimeClass::SysTimeClass() : StartTime(0), WrapAdd(0) {}
+SysTimeClass::~SysTimeClass() = default;
+void SysTimeClass::Reset() { StartTime = PlatformGetTimeMs(); WrapAdd = 0; }
+bool SysTimeClass::Is_Getting_Late() { return static_cast<uint32_t>(PlatformGetTimeMs()-StartTime.load()) >= 0xf0000000U; }
+
+#else
+
+
 /***********************************************************************************************
  ***                            Confidential - Westwood Studios                              ***
  ***********************************************************************************************
@@ -151,3 +162,5 @@ bool SysTimeClass::Is_Getting_Late(void)
 
 
 
+
+#endif // _WIN32

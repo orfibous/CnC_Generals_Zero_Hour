@@ -42,10 +42,14 @@
 
 // 'function selected for automatic inline expansion'.  Cool, but since we're treating
 // warnings as errors, don't warn me about this!
+#ifdef _MSC_VER
 #pragma warning(disable : 4711)
+#endif
 
 // 'not inlined' -- the evil twin of the above warning.
+#ifdef _MSC_VER
 #pragma warning(disable : 4710)
+#endif
 
 #ifndef SAMPLER_H
 #define SAMPLER_H

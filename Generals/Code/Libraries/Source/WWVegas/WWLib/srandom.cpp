@@ -20,13 +20,17 @@
 // SecureRandomClass - Generate random values
 //
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4514)	// unreferenced inline function removed....
+#endif
 
 #include "srandom.h"
 #include <stdlib.h>
 #include <stdio.h>
-#ifdef _UNIX
-#include "osdep.h"
+#ifndef _WIN32
+#include "win.h"
+#include <unistd.h>
+#include <sys/sysinfo.h>
 #else
 #include "win.h"
 #include <process.h>
@@ -138,7 +142,7 @@ void SecureRandomClass::Generate_Seed(void)
 	unsigned int *int_seeds=(unsigned int *)Seeds;
 	int int_seed_length=SeedLength/sizeof(unsigned int);
 
-#ifdef _UNIX
+#ifndef _WIN32
 	//
 	// On UNIX we've already got a great random number souce.
 	// This should be used only for a seed since it's slow.

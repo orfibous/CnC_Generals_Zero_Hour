@@ -19,7 +19,12 @@ option(CNC_BUILD_PORTABLE_MODULES "Build already-portable core modules (e.g. EAC
 
 option(CNC_BUILD_GAMEENGINE "Build Zero Hour headless GameEngine" ON)
 
-option(CNC_BUILD_WWVEGAS "Build Zero Hour WWVegas runtime libraries" ON)
+option(CNC_BUILD_WWVEGAS "Build WWVegas runtime libraries" ON)
+option(CNC_BUILD_WW3D2 "Build WW3D2 renderer libraries" ON)
+
+if(CNC_BUILD_WW3D2 AND NOT CNC_BUILD_WWVEGAS)
+    message(FATAL_ERROR "CNC_BUILD_WW3D2 requires CNC_BUILD_WWVEGAS.")
+endif()
 
 list(APPEND CMAKE_MODULE_PATH "${CMAKE_CURRENT_SOURCE_DIR}/cmake")
 include(PlatformLinux)
@@ -93,7 +98,7 @@ function(cnc_add_game_tree prefix root_dir)
         endif()
     endif()
 
-    if(CNC_BUILD_WWVEGAS AND prefix STREQUAL "zh")
+    if(CNC_BUILD_WWVEGAS)
         include(WWVegas)
     endif()
 
@@ -111,9 +116,13 @@ function(cnc_add_game_tree prefix root_dir)
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LinuxDevice.cmake")
             include(LinuxDevice)
         endif()
-        if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/WW3D2.cmake")
-            include(WW3D2)
-        endif()
+    endif()
+
+    if(CNC_BUILD_WW3D2)
+        include(WW3D2)
+    endif()
+
+    if(CNC_BUILD_GAMEENGINE AND CNC_BUILD_WW3D2 AND prefix STREQUAL "zh")
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/W3DDevice.cmake")
             include(W3DDevice)
         endif()

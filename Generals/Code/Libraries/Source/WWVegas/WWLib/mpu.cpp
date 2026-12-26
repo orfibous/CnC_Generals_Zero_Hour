@@ -16,6 +16,21 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "MPU.H"
+#include "Platform/PlatformCompat.h"
+#include "cpudetect.h"
+unsigned long Get_CPU_Rate(unsigned long &high) {
+    uint64_t value = PlatformGetPerfFrequency(); high = static_cast<uint32_t>(value >> 32); return static_cast<uint32_t>(value);
+}
+unsigned long Get_CPU_Clock(unsigned long &high) {
+    uint64_t value = PlatformGetPerfCounter(); high = static_cast<uint32_t>(value >> 32); return static_cast<uint32_t>(value);
+}
+int Get_RDTSC_CPU_Speed() { return CPUDetectClass::Get_Processor_Speed(); }
+
+#else
+
+
 /***********************************************************************************************
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               ***
  ***********************************************************************************************
@@ -258,3 +273,5 @@ int Get_RDTSC_CPU_Speed(void)
 }
 
 
+
+#endif // _WIN32

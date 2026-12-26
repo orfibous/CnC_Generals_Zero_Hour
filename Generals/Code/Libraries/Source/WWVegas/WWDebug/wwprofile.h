@@ -41,9 +41,8 @@
 #ifndef WWPROFILE_H
 #define WWPROFILE_H
 
-#ifdef _UNIX
-typedef signed long long __int64;
-typedef signed long long _int64;
+#ifndef _WIN32
+typedef long long _int64;
 #endif
 	
 			

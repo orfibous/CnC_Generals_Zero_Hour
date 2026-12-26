@@ -89,6 +89,7 @@ struct IOAABNodeStruct
 	IOVector3Struct	Extent;
 	uint32				Attributes;
 };
+static_assert(sizeof(IOAABNodeStruct) == 28, "AAB node wire layout must remain 32-bit");
 
 
 /*************************************************************************

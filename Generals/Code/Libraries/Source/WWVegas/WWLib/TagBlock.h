@@ -135,9 +135,9 @@ class TagBlockFile : protected RawFileClass
 		// Each block in the file has a header before it.
 		struct BlockHeader
 		{
-			BlockHeader()  {memset(this, 0, sizeof(*this));}
+			BlockHeader() : Index(0), TagSize(0), DataSize(0) {}
 			BlockHeader(int index, int tagsize, int datasize):Index(index),TagSize(tagsize),DataSize(datasize) {}
-			BlockHeader(BlockHeader& bh)  {memcpy(this, &bh, sizeof(BlockHeader));}
+			BlockHeader(const BlockHeader&) = default;
 
 			// Used to verify file integrity.
 			int				Index;

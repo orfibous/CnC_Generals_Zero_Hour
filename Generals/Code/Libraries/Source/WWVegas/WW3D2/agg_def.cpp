@@ -43,7 +43,9 @@
 #include "texture.h"
 #include "wwstring.h"
 
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 
 ///////////////////////////////////////////////////////////////////////////////////
@@ -347,7 +349,7 @@ AggregateDefClass::Load_Assets (const char *passet_name)
 
 	// Param OK?
 	if (passet_name != NULL) {
-		
+#ifdef _WIN32
 		// Determine what the current working directory is
 		char path[MAX_PATH];
 		::GetCurrentDirectory (sizeof (path), path);
@@ -365,6 +367,20 @@ AggregateDefClass::Load_Assets (const char *passet_name)
 		if (::GetFileAttributes (path) != 0xFFFFFFFF) {
 			retval = WW3DAssetManager::Get_Instance()->Load_3D_Assets (path);
 		}
+#else
+		char path[MAX_PATH * 2];
+		if (getcwd(path, sizeof(path)) != NULL) {
+			size_t len = strlen(path);
+			if (len > 0 && path[len - 1] != '/') {
+				strncat(path, "/", sizeof(path) - len - 1);
+			}
+			strncat(path, passet_name, sizeof(path) - strlen(path) - 1);
+			strncat(path, ".w3d", sizeof(path) - strlen(path) - 1);
+			if (access(path, F_OK) == 0) {
+				retval = WW3DAssetManager::Get_Instance()->Load_3D_Assets (path);
+			}
+		}
+#endif
 	}
 
 	// Return the true/false result code

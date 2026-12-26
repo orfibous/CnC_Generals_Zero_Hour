@@ -22,6 +22,7 @@
 
 #ifndef DAZZLE_H
 #define DAZZLE_H
+#include <algorithm>
 
 #include "always.h"
 #include "vector3.h"
@@ -99,9 +100,9 @@ public:
 			flare_sizes=W3DNEWARRAY float[flare_count];
 			memcpy(flare_sizes,lic.flare_sizes,sizeof(float)*flare_count);
 			flare_colors=W3DNEWARRAY Vector3[flare_count];
-			memcpy(flare_colors,lic.flare_colors,sizeof(Vector3)*flare_count);
+			std::copy_n(lic.flare_colors, flare_count, flare_colors);
 			flare_uv=W3DNEWARRAY Vector4[flare_count];
-			memcpy(flare_uv,lic.flare_uv,sizeof(Vector4)*flare_count);
+			std::copy_n(lic.flare_uv, flare_count, flare_uv);
 		}
 	}
 

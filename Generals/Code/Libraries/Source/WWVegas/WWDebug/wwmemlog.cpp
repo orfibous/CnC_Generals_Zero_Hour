@@ -40,9 +40,15 @@
 
 
 #include "wwmemlog.h"
+#include "thread.h"
 #include "wwdebug.h"
 #include "Vector.H"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+#include <mutex>
+#endif
 
 #if (STEVES_NEW_CATCHER || PARAM_EDITING_ON)
 	#define DISABLE_MEMLOG	1
@@ -57,7 +63,7 @@ static unsigned FreeCount;
 ** Name for each memory category.  I'm padding the array with some "undefined" strings in case
 ** someone forgets to set the name when adding a new category.
 */
-static char * _MemoryCategoryNames[] =
+static const char * _MemoryCategoryNames[] =
 {
 	"UNKNOWN",
 	"Geometry",
@@ -90,7 +96,7 @@ class MemoryCounterClass
 public:
 	MemoryCounterClass(void) : CurrentAllocation(0), PeakAllocation(0) { }
 
-	void		Memory_Allocated(int size)						{ CurrentAllocation+=size; PeakAllocation = max(PeakAllocation,CurrentAllocation); }
+	void		Memory_Allocated(int size)						{ CurrentAllocation+=size; PeakAllocation = std::max(PeakAllocation,CurrentAllocation); }
 	void		Memory_Released(int size)						{ CurrentAllocation-=size; }
 
 	int		Get_Current_Allocated_Memory(void)			{ return CurrentAllocation; }
@@ -212,6 +218,7 @@ static bool							_MemLogAllocated = false;
 /*
 ** Use this code to get access to the mutex...
 */
+#ifdef _WIN32
 void * Get_Mem_Log_Mutex(void)
 {
 	if (_MemLogMutex == NULL) {
@@ -242,6 +249,12 @@ void Unlock_Mem_Log_Mutex(void)
 		ReleaseMutex(mutex);
 	WWASSERT(res);
 }
+
+#else
+static std::recursive_mutex &Mem_Log_Mutex() { static std::recursive_mutex m; return m; }
+void Lock_Mem_Log_Mutex() { Mem_Log_Mutex().lock(); }
+void Unlock_Mem_Log_Mutex() { Mem_Log_Mutex().unlock(); }
+#endif
 
 class MemLogMutexLockClass
 {
@@ -276,7 +289,7 @@ ActiveCategoryStackClass::operator = (const ActiveCategoryStackClass & that)
 ***************************************************************************************************/
 ActiveCategoryStackClass & ActiveCategoryClass::Get_Active_Stack(void)
 {
-	int current_thread = ::GetCurrentThreadId();
+	int current_thread = ThreadClass::_Get_Current_Thread_ID();
 
 	/*
 	** If we already have an allocated category stack for the current thread,

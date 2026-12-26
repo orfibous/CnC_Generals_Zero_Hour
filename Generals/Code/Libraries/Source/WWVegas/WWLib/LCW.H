@@ -39,6 +39,7 @@
 
 #ifndef LCW_H
 #define LCW_H
+#include "always.h"
 
 #ifdef _UNIX
 #include "osdep.h"

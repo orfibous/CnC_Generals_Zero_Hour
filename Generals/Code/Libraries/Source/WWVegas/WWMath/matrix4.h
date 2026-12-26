@@ -510,7 +510,8 @@ WWINLINE Matrix4 Matrix4::Inverse() const    // Gauss-Jordan elimination with pa
 
 		// Scale row j to have a unit diagonal
 		if (a[j][j]==0.) {
-			//ALGEBRA_ERROR("Matrix4::inverse: singular matrix; can't invert\n");
+			WWASSERT_PRINT(false, "Matrix4::Inverse: singular matrix");
+            return Matrix4(true);
 		}
 		b.Row[j] /= a.Row[j][j];
 		a.Row[j] /= a.Row[j][j];

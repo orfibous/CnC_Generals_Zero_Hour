@@ -199,7 +199,7 @@ typedef struct SRecord {
  *=============================================================================================*/
 char const * Fetch_String(int id)
 {
-#ifdef _UNIX
+#ifndef _WIN32
 	return("");
 #else
 	static SRecord _buffers[64];
@@ -259,7 +259,7 @@ char const * Fetch_String(int id)
 
 void const * Fetch_Resource(LPCSTR resname, LPCSTR restype)
 {
-#ifdef _UNIX
+#ifndef _WIN32
 	return(NULL);
 #else
 	/*

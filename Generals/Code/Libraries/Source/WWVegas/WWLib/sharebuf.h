@@ -144,7 +144,7 @@ T& ShareBufferClass<T>::Get_Element(int index)
 template<class T>
 void ShareBufferClass<T>::Clear(void)
 {
-	memset(Array,0,Count * sizeof(T));
+	memset(static_cast<void *>(Array),0,Count * sizeof(T));
 }
 
 

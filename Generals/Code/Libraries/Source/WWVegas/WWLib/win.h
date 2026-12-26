@@ -51,7 +51,9 @@
 
 // When including windows, lets just bump the warning level back to 3...
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning(push, 3)
+#endif
 #endif
 
 // this define should also be in the DSP just in case someone includes windows stuff directly
@@ -59,17 +61,48 @@
 #define WIN32_LEAN_AND_MEAN
 #endif
 
-#include	<windows.h>
+#ifdef _WIN32
+#include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+#include <wchar.h>
+#include <wctype.h>
+typedef wchar_t WCHAR;
+typedef char TCHAR;
+#define _T(s) s
+#define _tcslen strlen
+#define _tcsclen strlen
+#define _tcscmp strcmp
+#define _tcsicmp stricmp
+#define _tcscpy strcpy
+#define _tcsncpy strncpy
+#define _tcschr strchr
+#define _tcsrchr strrchr
+#define _tcscat strcat
+#define _tcslwr strlwr
+#define _tcsupr strupr
+#define _vsntprintf vsnprintf
+#define _vsnwprintf vswprintf
+
+#ifndef _cdecl
+#define _cdecl
+#endif
+
+inline wchar_t *_wcslwr(wchar_t *s) { for (wchar_t *p=s; *p; ++p) *p=towlower(*p); return s; }
+inline wchar_t *_wcsupr(wchar_t *s) { for (wchar_t *p=s; *p; ++p) *p=towupper(*p); return s; }
+#endif
 //#include <mmsystem.h>
 //#include	<windowsx.h>
 //#include	<winnt.h>
 //#include	<winuser.h>
 
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning(pop)
 #endif
+#endif
 
-#ifdef _WINDOWS
+#if defined(_WINDOWS) || !defined(_WIN32)
 extern HINSTANCE	ProgramInstance;
 extern HWND			MainWindow;
 extern bool GameInFocus;

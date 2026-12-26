@@ -36,10 +36,16 @@
 
 #pragma once
 #ifndef _SYSTIMER_H
+#define _SYSTIMER_H
 
 #include "always.h"
+#ifndef _WIN32
+#include <atomic>
+#endif
+#ifdef _WIN32
 #include <windows.h>
 #include "mmsys.h"
+#endif
 
 #define TIMEGETTIME SystemTime.Get
 
@@ -78,7 +84,11 @@ class SysTimeClass
 		/*
 		** Time we were first called.
 		*/
+		#ifdef _WIN32
 		unsigned long StartTime;
+#else
+        std::atomic<uint32_t> StartTime;
+#endif
 
 		/*
 		** Time to add after timer wraps.
@@ -106,6 +116,9 @@ extern SysTimeClass SystemTime;
  *=============================================================================================*/
 WWINLINE unsigned long SysTimeClass::Get(void)
 {
+#ifndef _WIN32
+    return static_cast<uint32_t>(PlatformGetTimeMs()-StartTime.load());
+#else
 	/*
 	** This has to be static here since we don't know if we will get called in a global constructor of another object before our
 	** constructor gets called. In fact, we don't even have a constructor because it's pointless.
@@ -126,6 +139,7 @@ WWINLINE unsigned long SysTimeClass::Get(void)
 	** Timer wrapped around. Eeek.
 	*/
 	return(time + WrapAdd);
+#endif
 }
 
 

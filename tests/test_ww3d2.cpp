@@ -14,10 +14,12 @@
 #include "assetmgr.h"
 #include "w3d_file.h"
 #include "ddsfile.h"
+#ifdef CNC_HAVE_WWSHADE
 #include "shddefmanager.h"
 
 extern void SHD_Init();
 extern void SHD_Shutdown();
+#endif
 
 #include <cstdio>
 #include <cstdlib>
@@ -70,9 +72,16 @@ int main()
     DX8WebBrowser::Shutdown();
 
     // 5. TextureClass & SurfaceClass creation, lock, pixel write, unlock
-    TextureClass *tex = W3DNEW TextureClass(64, 64, WW3D_FORMAT_A8R8G8B8, MIP_LEVELS_1);
+#ifdef CNC_BASE_GENERALS
+    const auto one_mip = TextureClass::MIP_LEVELS_1;
+#else
+    const auto one_mip = MIP_LEVELS_1;
+#endif
+    TextureClass *tex = W3DNEW TextureClass(64, 64, WW3D_FORMAT_A8R8G8B8, one_mip);
     CHECK(tex != NULL, "TextureClass(64x64 A8R8G8B8) created");
-    CHECK(tex->Get_Width() == 64 && tex->Get_Height() == 64, "Texture dimensions 64x64");
+    SurfaceClass::SurfaceDescription texture_desc;
+    tex->Get_Level_Description(texture_desc);
+    CHECK(texture_desc.Width == 64 && texture_desc.Height == 64, "Texture dimensions 64x64");
 
     SurfaceClass *surf = tex->Get_Surface_Level(0);
     CHECK(surf != NULL, "TextureClass::Get_Surface_Level(0) returned surface");
@@ -179,8 +188,10 @@ int main()
     REF_PTR_RELEASE(font);
 
     // 8. Verify wwshade manager links and initializes cleanly
+#ifdef CNC_HAVE_WWSHADE
     SHD_Init();
     SHD_Shutdown();
+#endif
 
     // 9. Clean teardown
     asset_mgr->Free_Assets();

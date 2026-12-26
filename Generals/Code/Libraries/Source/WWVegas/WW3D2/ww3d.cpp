@@ -285,8 +285,10 @@ WW3DErrorType WW3D::Init(void *hwnd, char *defaultpal)
 		return WW3D_ERROR_INITIALIZATION_FAILED;
 	Allocate_Debug_Resources();
 
+#ifdef _WIN32
  	MMRESULT r=timeBeginPeriod(1);
 	WWASSERT(r==TIMERR_NOERROR);
+#endif
 
 	/*
 	** Initialize the dazzle system
@@ -333,9 +335,11 @@ WW3DErrorType WW3D::Shutdown(void)
 	}
 #endif //WW3D_DX8
 
+#ifdef _WIN32
 	//restore the previous timer resolution
 	MMRESULT r=timeEndPeriod(1);
 	WWASSERT(r==TIMERR_NOERROR);
+#endif
 
 	/*
 	** Free memory in predictive LOD optimizer
@@ -1256,7 +1260,14 @@ void WW3D::Make_Screen_Shot( const char * filename_base )
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = (LONG)desc.Width;
+	bounds.bottom = (LONG)desc.Height;
+#endif
 
 	D3DLOCKED_RECT lrect;
 
@@ -1538,7 +1549,14 @@ void WW3D::Update_Movie_Capture( void )
 	fb->GetDesc(&desc);
 
 	RECT bounds;
+#ifdef _WIN32
 	GetWindowRect(_Hwnd,&bounds);
+#else
+	bounds.left = 0;
+	bounds.top = 0;
+	bounds.right = (LONG)desc.Width;
+	bounds.bottom = (LONG)desc.Height;
+#endif
 
 	D3DLOCKED_RECT lrect;
 

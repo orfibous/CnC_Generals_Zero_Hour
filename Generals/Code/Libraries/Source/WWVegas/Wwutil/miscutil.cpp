@@ -27,11 +27,13 @@
 #include "miscutil.h" // I WANNA BE FIRST!
 
 #include <time.h>
+#include <sys/stat.h>
+#include <cstdio>
 
 #include "RAWFILE.H"
 #include "wwdebug.h"
 #include "win.h"
-#include "mmsys.h"
+
 #include "ffactory.h"
 
 //
@@ -47,7 +49,7 @@ LPCSTR cMiscUtil::Get_Text_Time(void)
    // Note: BoundsChecker reports 2 memory leaks in ctime here.
 	//
 
-	long time_now = ::time(NULL);
+	time_t time_now = ::time(NULL);
    char * time_str = ::ctime(&time_now);
    time_str[::strlen(time_str) - 1] = 0; // remove \n
    return time_str; 
@@ -106,11 +108,9 @@ bool cMiscUtil::File_Exists(LPCSTR filename)
 	}
 #else
 	FileClass * file = _TheFileFactory->Get_File( filename );
-	if ( file && file->Is_Available() ) {
-		return true;
-	}
-	_TheFileFactory->Return_File( file );
-	return false;
+	bool exists = file && file->Is_Available();
+	if (file) _TheFileFactory->Return_File(file);
+	return exists;
 #endif
 }
 
@@ -119,8 +119,13 @@ bool cMiscUtil::File_Is_Read_Only(LPCSTR filename)
 {
    WWASSERT(filename != NULL);
 
+	#ifdef CNC_PLATFORM_LINUX
+	struct stat info {};
+	return ::stat(filename, &info) == 0 && (info.st_mode & (S_IWUSR | S_IWGRP | S_IWOTH)) == 0;
+#else
 	DWORD attributes = ::GetFileAttributes(filename);
 	return ((attributes != 0xFFFFFFFF) && (attributes & FILE_ATTRIBUTE_READONLY));
+#endif
 }
 
 //-----------------------------------------------------------------------------
@@ -182,6 +187,7 @@ void cMiscUtil::Get_File_Id_String(LPCSTR filename, StringClass & str)
 	//
 	// Note... this timedatestamp is not present for all file types...
 	//
+	#ifndef CNC_PLATFORM_LINUX
 	IMAGE_FILE_HEADER header = {0};
 	extern bool Get_Image_File_Header(LPCSTR filename, IMAGE_FILE_HEADER *file_header);
 	/*
@@ -191,6 +197,10 @@ void cMiscUtil::Get_File_Id_String(LPCSTR filename, StringClass & str)
 	*/
 	Get_Image_File_Header(filename, &header);
 	int time_date_stamp = header.TimeDateStamp;
+#else
+	// ELF files have no PE timestamp. Use zero, as for other non-PE assets.
+	int time_date_stamp = 0;
+#endif
 
 	char working_filename[500];
 	strcpy(working_filename, filename);
@@ -201,7 +211,7 @@ void cMiscUtil::Get_File_Id_String(LPCSTR filename, StringClass & str)
    //
    char * p_start = &working_filename[strlen(working_filename)];
    int num_chars = 1;
-   while (p_start > working_filename && *(p_start - 1) != '\\') {
+   while (p_start > working_filename && *(p_start - 1) != '\\' && *(p_start - 1) != '/') {
       p_start--;
       num_chars++;
    }
@@ -220,7 +230,11 @@ void cMiscUtil::Remove_File(LPCSTR filename)
 {
    WWASSERT(filename != NULL);
 
+	#ifdef CNC_PLATFORM_LINUX
+	std::remove(filename);
+#else
 	::DeleteFile(filename);
+#endif
 }
 
 
@@ -270,7 +284,7 @@ int cMiscUtil::Get_Exe_Key(void)
    //
    char * p_start = &filename[strlen(filename)];
    int num_chars = 1;
-   while (*(p_start - 1) != '\\') {
+   while (*(p_start - 1) != '\\' && *(p_start - 1) != '/') {
       p_start--;
       num_chars++;
    }

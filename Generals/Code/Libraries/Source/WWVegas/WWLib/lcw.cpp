@@ -16,6 +16,98 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "LCW.H"
+#include <algorithm>
+#include <cstring>
+#include <cstdint>
+#include <climits>
+#include <vector>
+
+int LCW_Uncomp(const void *source, void *dest, unsigned long capacity)
+{
+    if (!source || !dest) return 0;
+    const auto *in=static_cast<const uint8_t *>(source);
+    auto *out=static_cast<uint8_t *>(dest), *start=out;
+    for (;;) {
+        unsigned op=*in++, count=0, offset=0;
+        const uint8_t *copy=nullptr;
+        if (!(op&0x80)) {
+            count=(op>>4)+3; offset=((op&15)<<8)|*in++;
+            if (offset==0 || offset>static_cast<unsigned long>(out-start)) return 0;
+            copy=out-offset;
+        } else if (!(op&0x40)) {
+            count=op&63;
+            if (!count) return static_cast<int>(out-start);
+            copy=in; in+=count;
+        } else if (op==0xfe) {
+            count=in[0]|(unsigned(in[1])<<8); in+=2;
+            if (capacity && (static_cast<unsigned long>(out-start)+count>capacity)) return 0;
+            std::memset(out,*in++,count); out+=count; continue;
+        } else {
+            count=op==0xff ? (in[0]|(unsigned(in[1])<<8)) : (op&63)+3;
+            if (op==0xff) in+=2;
+            offset=in[0]|(unsigned(in[1])<<8); in+=2;
+            if (offset>=static_cast<unsigned long>(out-start)) return 0;
+            copy=start+offset;
+        }
+        if (capacity && (static_cast<unsigned long>(out-start)+count>capacity)) return 0;
+        // Forward byte copying deliberately supports overlapping back references.
+        while (count--) *out++=*copy++;
+    }
+}
+int LCW_Comp(const void *source, void *dest, int size)
+{
+    if (!dest || size<0 || (size && !source)) return 0;
+    auto *in=static_cast<const uint8_t *>(source);
+    auto *out=static_cast<uint8_t *>(dest), *start=out;
+    // Absolute copy offsets have 16 bits. Keep bounded, deterministic hash chains
+    // for that encodable prefix; literal/fill commands cover arbitrarily large data.
+    std::vector<int> head(65536,-1), previous(65536,-1);
+    auto hash=[&](int i) { return ((unsigned(in[i])*251u+in[i+1])*251u+in[i+2])&65535u; };
+    int pos=0, literal=0, indexed=0;
+    auto flush=[&]() { while (literal<pos) { int n=std::min(63,pos-literal); *out++=0x80|n; std::memcpy(out,in+literal,n); out+=n; literal+=n; } };
+    auto word=[&](unsigned value) { *out++=value&255; *out++=(value>>8)&255; };
+    while (pos<size) {
+        while (indexed<pos && indexed<65536 && indexed+2<size) {
+            unsigned key=hash(indexed); previous[indexed]=head[key]; head[key]=indexed++;
+        }
+        int run=1;
+        while (run<65535 && pos+run<size && in[pos+run]==in[pos]) ++run;
+        int best=0, offset=0;
+        if (run<65 && pos+2<size) {
+            int candidate=head[hash(pos)], tries=64;
+            const int limit=std::min(65535,size-pos);
+            while (candidate>=0 && tries--) {
+                int count=0;
+                while (count<limit && in[candidate+count]==in[pos+count]) ++count;
+                if (count>best) { best=count; offset=candidate; }
+                if (best==limit) break;
+                candidate=previous[candidate];
+            }
+        }
+        if (run>=65 || (run>=4 && run>best)) {
+            flush(); *out++=0xfe; word(run); *out++=in[pos]; pos+=run; literal=pos;
+        } else if (best>=4 || (best==3 && pos-offset<=4095)) {
+            flush();
+            const unsigned distance=static_cast<unsigned>(pos-offset);
+            if (best<=10 && distance<=4095) {
+                *out++=((best-3)<<4)|(distance>>8); *out++=distance&255;
+            } else {
+                if (best<=64) *out++=0xc0|(best-3);
+                else { *out++=0xff; word(best); }
+                word(offset);
+            }
+            pos+=best; literal=pos;
+        } else { ++pos; if (pos-literal==63) flush(); }
+    }
+    flush(); *out++=0x80;
+    return static_cast<int>(out-start);
+}
+
+#else
+
+
 /*********************************************************************************************** 
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               *** 
  *********************************************************************************************** 
@@ -442,3 +534,5 @@ outofhere:
 #endif
 
 
+
+#endif // _WIN32

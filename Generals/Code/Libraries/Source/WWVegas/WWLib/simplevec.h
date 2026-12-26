@@ -55,13 +55,18 @@
 #define SIMPLEVEC_H
 
 #include "always.h"
+#include <algorithm>
 #include <assert.h>
 #include <string.h>		// for memmove
 
 
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning (push)
+#endif
+#ifdef _MSC_VER
 #pragma warning (disable:4702)	// disabling the "unreachable code" warning.
+#endif
 #endif
 
 /** 
@@ -174,7 +179,7 @@ inline bool SimpleVecClass<T>::Resize(int newsize)
 			**	Mem copy as much of the old vector into the new vector as possible.
 			*/
 			int copycount = (newsize < VectorMax) ? newsize : VectorMax;
-			memcpy(newptr,Vector,copycount * sizeof(T));
+			std::copy_n(Vector, copycount, newptr);
 
 			/*
 			**	Delete the old vector.
@@ -254,6 +259,11 @@ inline bool SimpleVecClass<T>::Uninitialised_Grow(int newsize)
 */
 template <class T> class SimpleDynVecClass : public SimpleVecClass<T>
 {
+protected:
+    using SimpleVecClass<T>::Vector;
+    using SimpleVecClass<T>::VectorMax;
+public:
+    using SimpleVecClass<T>::Length;
 public:
 
 	SimpleDynVecClass(int size = 0);
@@ -445,7 +455,7 @@ inline bool SimpleDynVecClass<T>::Delete(int index,bool allow_shrink)
 	** cannot be used for classes that cannot be memcopied!!
 	*/
 	if (index < ActiveCount-1) {
-		memmove(&(Vector[index]),&(Vector[index+1]),(ActiveCount - index - 1) * sizeof(T));
+		memmove(static_cast<void *>(&(Vector[index])), &(Vector[index+1]),(ActiveCount - index - 1) * sizeof(T));
 	}
 	ActiveCount--;
 
@@ -514,7 +524,7 @@ inline bool SimpleDynVecClass<T>::Delete_Range(int start,int count,bool allow_sh
 	** cannot be used for classes that cannot be memcopied!!
 	*/
 	if (start < ActiveCount - count) {
-		memmove(&(Vector[start]),&(Vector[start + count]),(ActiveCount - start - count) * sizeof(T));
+		memmove(static_cast<void *>(&(Vector[start])),&(Vector[start + count]),(ActiveCount - start - count) * sizeof(T));
 	}
 
 	ActiveCount -= count;
@@ -638,7 +648,9 @@ inline int SimpleDynVecClass<T>::Find_Index(T const & object)
 }
 
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning (pop)
+#endif
 #endif
 
 #endif // SIMPLEVEC_H

@@ -33,7 +33,12 @@
 #ifndef DX8_WEBBROWSER_H
 #define DX8_WEBBROWSER_H
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+typedef void* LPDISPATCH;
+#endif
 #include "d3d8.h"
 
 // ***********************************

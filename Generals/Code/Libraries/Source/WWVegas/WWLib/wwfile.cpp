@@ -34,12 +34,15 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#include "always.h"
 #include <stdio.h>
 #include <stdarg.h>
 #include <memory.h>
 #include "WWFILE.H"
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4514)
+#endif
 
 int FileClass::Printf(char *str, ...)
 {

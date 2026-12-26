@@ -37,6 +37,7 @@
 #include	"always.h"
 #include	"trim.h"
 #include	<ctype.h>
+#include <cwctype>
 #include	<stddef.h>
 #include	<string.h>
 

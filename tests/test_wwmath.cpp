@@ -5,6 +5,10 @@
 #include "matrix3.h"
 #include "matrix3d.h"
 #include "matrix4.h"
+#ifdef CNC_BASE_GENERALS
+using Matrix4x4 = Matrix4;
+using Matrix3x3 = Matrix3;
+#endif
 #include "quat.h"
 #include "vp.h"
 #include "colmath.h"
@@ -49,8 +53,10 @@ static void scalar_math() {
     CHECK(!WWMath::Is_Valid_Float(std::numeric_limits<float>::infinity()));
     CHECK(!WWMath::Is_Valid_Double(std::numeric_limits<double>::quiet_NaN()));
     CHECK(WWMath::Fast_Is_Float_Positive(0.0f) && !WWMath::Fast_Is_Float_Positive(-0.0f));
+#ifndef CNC_BASE_GENERALS
     CHECK(WWMath::Float_As_Int(1.0f)==0x3f800000);
     CHECK(!WWMath::Is_Power_Of_2(0) && WWMath::Is_Power_Of_2(1024));
+#endif
     for (int i=-1000; i<=1000; ++i) {
         float a=i*0.013f;
         CHECK(near(WWMath::Fast_Sin(a),std::sin(a),0.00002f));

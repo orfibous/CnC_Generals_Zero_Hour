@@ -8,7 +8,6 @@ add_library(${prefix}_wwdebug STATIC
 # WWCOMUtil, rcfile, mono, _mono, jshell, wwfont, convert, _convert, blit,
 # xsurface, pcx, tgatodxt. These legacy files remain intact.
 add_library(${prefix}_wwlib STATIC
-    "${wwlib_dir}/argv.cpp"
     "${wwlib_dir}/b64pipe.cpp"
     "${wwlib_dir}/b64straw.cpp"
     "${wwlib_dir}/base64.cpp"
@@ -20,7 +19,6 @@ add_library(${prefix}_wwlib STATIC
     "${wwlib_dir}/crc.cpp"
     "${wwlib_dir}/cstraw.cpp"
     "${wwlib_dir}/data.cpp"
-    "${wwlib_dir}/FastAllocator.cpp"
     "${wwlib_dir}/ffactory.cpp"
     "${wwlib_dir}/gcd_lcm.cpp"
     "${wwlib_dir}/hash.cpp"
@@ -29,7 +27,6 @@ add_library(${prefix}_wwlib STATIC
     "${wwlib_dir}/int.cpp"
     "${wwlib_dir}/lcw.cpp"
     "${wwlib_dir}/load.cpp"
-    "${wwlib_dir}/mixfile.cpp"
     "${wwlib_dir}/mpmath.cpp"
     "${wwlib_dir}/mpu.cpp"
     "${wwlib_dir}/multilist.cpp"
@@ -63,7 +60,6 @@ add_library(${prefix}_wwlib STATIC
     "${wwlib_dir}/thread.cpp"
     "${wwlib_dir}/trim.cpp"
     "${wwlib_dir}/vector.cpp"
-    "${wwlib_dir}/verchk.cpp"
     "${wwlib_dir}/widestring.cpp"
     "${wwlib_dir}/win.cpp"
     "${wwlib_dir}/wwfile.cpp"
@@ -71,6 +67,12 @@ add_library(${prefix}_wwlib STATIC
     "${wwlib_dir}/xpipe.cpp"
     "${wwlib_dir}/xstraw.cpp"
 )
+# These runtime sources were added after the Base Generals WWLib release.
+if(EXISTS "${wwlib_dir}/FastAllocator.cpp")
+    target_sources(${prefix}_wwlib PRIVATE
+        "${wwlib_dir}/argv.cpp" "${wwlib_dir}/FastAllocator.cpp"
+        "${wwlib_dir}/mixfile.cpp" "${wwlib_dir}/verchk.cpp")
+endif()
 foreach(target ${prefix}_wwdebug ${prefix}_wwlib)
     target_include_directories(${target} PUBLIC
         "${wwlib_dir}" "${wwdebug_dir}" "${code_dir}/GameEngine/Include")
@@ -83,6 +85,9 @@ target_link_libraries(${prefix}_wwdebug PRIVATE ${prefix}_wwlib)
 if(BUILD_TESTING)
     add_executable(${prefix}_test_wwlib
         tests/test_wwlib.cpp tests/wwvegas_test_hooks.cpp)
+    if(EXISTS "${wwlib_dir}/FastAllocator.cpp")
+        target_compile_definitions(${prefix}_test_wwlib PRIVATE CNC_HAVE_WWLIB_EXTENSIONS=1)
+    endif()
     # Resolve every runtime object, including optional profiler/codec paths.
     target_link_libraries(${prefix}_test_wwlib PRIVATE
         "-Wl,--whole-archive" ${prefix}_wwlib ${prefix}_wwdebug "-Wl,--no-whole-archive" cnc_platform)
@@ -161,6 +166,9 @@ if(BUILD_TESTING)
     foreach(module wwmath wwsaveload)
         add_executable(${prefix}_test_${module}
             tests/test_${module}.cpp tests/wwvegas_test_hooks.cpp)
+        if(prefix STREQUAL "gen")
+            target_compile_definitions(${prefix}_test_${module} PRIVATE CNC_BASE_GENERALS=1)
+        endif()
         # Whole-archive verifies that every DSP translation unit links.
         target_link_libraries(${prefix}_test_${module} PRIVATE
             "-Wl,--whole-archive" ${prefix}_wwmath ${prefix}_wwsaveload ${prefix}_wwutil

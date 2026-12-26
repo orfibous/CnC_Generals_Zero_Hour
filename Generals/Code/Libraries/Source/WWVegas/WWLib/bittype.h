@@ -41,6 +41,26 @@
 #ifndef BITTYPE_H
 #define BITTYPE_H
 
+#if !defined(_WIN32)
+#include "Platform/PlatformCompat.h"
+#include <stdint.h>
+typedef uint8_t uint8;
+typedef uint16_t uint16;
+typedef uint32_t uint32;
+typedef uint32_t uint;
+typedef int8_t sint8;
+typedef int16_t sint16;
+typedef int32_t sint32;
+typedef int32_t sint;
+typedef float float32;
+typedef double float64;
+typedef uint16_t USHORT;
+static_assert(sizeof(uint8) == 1 && sizeof(sint8) == 1, "8-bit types");
+static_assert(sizeof(uint16) == 2 && sizeof(sint16) == 2, "16-bit types");
+static_assert(sizeof(uint32) == 4 && sizeof(sint32) == 4, "32-bit wire types");
+static_assert(sizeof(uint) == 4 && sizeof(sint) == 4, "32-bit integers");
+static_assert(sizeof(float32) == 4 && sizeof(float64) == 8, "floating-point types");
+#else
 typedef unsigned char	uint8;
 typedef unsigned short	uint16;
 typedef unsigned long	uint32;
@@ -63,4 +83,5 @@ typedef const char *		LPCSTR;
 typedef unsigned int    UINT;
 typedef unsigned long   ULONG;
 
+#endif // _WIN32
 #endif //BITTYPE_H

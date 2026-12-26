@@ -34,8 +34,11 @@
  * Functions:                                                                                  *
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4514)
+#endif
 
+#include <vector>
 #include "widestring.h"
 #include "win.h"
 #include <stdio.h>
@@ -243,8 +246,19 @@ WideStringClass::Free_String (void)
 //
 ///////////////////////////////////////////////////////////////////
 int _cdecl
-WideStringClass::Format_Args (const WCHAR *format, const va_list & arg_list )
+WideStringClass::Format_Args (const WCHAR *format, va_list arg_list )
 {
+#ifndef _WIN32
+    if (!format) { *this=L""; return 0; }
+    for (size_t size=256;size<=16*1024*1024;size*=2) {
+        std::vector<wchar_t> text(size);
+        va_list args; va_copy(args,arg_list);
+        int result=vswprintf(text.data(),size,format,args); va_end(args);
+        if (result>=0 && static_cast<size_t>(result)<size) { *this=text.data(); return result; }
+    }
+    *this=L""; return -1;
+#else
+
 	//
 	// Make a guess at the maximum length of the resulting string
 	//
@@ -261,6 +275,8 @@ WideStringClass::Format_Args (const WCHAR *format, const va_list & arg_list )
 	(*this) = temp_buffer;
 
 	return retval;
+
+#endif
 }
 
 
@@ -272,6 +288,10 @@ WideStringClass::Format_Args (const WCHAR *format, const va_list & arg_list )
 int _cdecl
 WideStringClass::Format (const WCHAR *format, ...)
 {
+#ifndef _WIN32
+    va_list args; va_start(args,format);
+    int result=Format_Args(format,args); va_end(args); return result;
+#else
 	va_list arg_list;
 	va_start (arg_list, format);
 
@@ -292,6 +312,8 @@ WideStringClass::Format (const WCHAR *format, ...)
 
 	va_end (arg_list);
 	return retval;
+
+#endif
 }
 
 

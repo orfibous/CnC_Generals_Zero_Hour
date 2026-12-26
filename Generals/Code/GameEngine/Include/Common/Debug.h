@@ -48,6 +48,10 @@
 #ifndef __DEBUG_H_
 #define __DEBUG_H_
 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#include "Platform/PlatformCompat.h"
+#endif
+
 class AsciiString;
 
 #if defined(_DEBUG) && defined(_INTERNAL)

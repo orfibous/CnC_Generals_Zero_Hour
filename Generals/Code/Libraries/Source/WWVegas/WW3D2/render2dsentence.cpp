@@ -41,6 +41,15 @@
 #include "wwmemlog.h"
 #include "dx8wrapper.h"
 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#include <ft2build.h>
+#include FT_FREETYPE_H
+#include <fontconfig/fontconfig.h>
+#include <algorithm>
+#include <cstring>
+#include <string>
+#endif
+
 #ifdef _INTERNAL
 // for occasional debugging...
 //#pragma optimize("", off)
@@ -653,11 +662,20 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 	int char_height = Font->Get_Char_Height ();
 
 	//
-	//	Find the best texture size for the remaining text
+	//	Find the best texture size for the remaining text (up to 2048x2048 for HiDPI / 4K fonts).
+	//	Scale minimum atlas page size for large HiDPI/4K glyphs and account for per-page
+	//	draw-call/binding overhead so large fonts do not fragment into dozens of tiny pages.
 	//
-	CurrTextureSize = 256;
-	int best_tex_mem_usage = 999999999;
-	for (int pow2 = 6; pow2 <= 8; pow2 ++) {		
+	int min_pow2 = 6;
+	if (char_height >= 64) {
+		min_pow2 = 10; // >= 1024x1024 for very large 4K/5K glyphs
+	} else if (char_height >= 32) {
+		min_pow2 = 9;  // >= 512x512 for 1440p/4K glyphs
+	}
+
+	CurrTextureSize = 1 << min_pow2;
+	int best_tex_cost = 999999999;
+	for (int pow2 = min_pow2; pow2 <= 11; pow2 ++) {
 		
 		int size					= 1 << pow2;
 		int row_count			= (text_width / size) + 1;
@@ -672,24 +690,27 @@ Render2DSentenceClass::Allocate_New_Surface (const WCHAR *text, bool justCalcExt
 			//	How many textures (at this size) would it take to render
 			// the remaining text?
 			//
-			int texture_count	= row_count / rows_per_texture;
+			int texture_count	= (row_count + rows_per_texture - 1) / rows_per_texture;
 			texture_count		= max (texture_count, 1);
 
 			//
-			//	Is this the best usage of texture memory we've found yet?
+			//	Minimize texture page switches + memory footprint (penalize extra pages).
 			//
-			int texture_mem_usage = (texture_count * size * size);
-			if (texture_mem_usage < best_tex_mem_usage) {
-				CurrTextureSize		= size;
-				best_tex_mem_usage	= texture_mem_usage;
+			int texture_cost = (texture_count * size * size) + ((texture_count - 1) * 262144);
+			if (texture_cost < best_tex_cost) {
+				CurrTextureSize	= size;
+				best_tex_cost	= texture_cost;
 			}
 		}
 	}
 
 	//
-	//	Use whichever is larger, the hint or the calculated size
+	//	Use whichever is larger, the hint or the calculated size, and ensure at least one row fits
 	//
 	CurrTextureSize = max (TextureSizeHint, CurrTextureSize);
+	while (CurrTextureSize < 2048 && (char_height + TEXTURE_OFFSET + 2) >= CurrTextureSize) {
+		CurrTextureSize <<= 1;
+	}
 
 	if (!justCalcExtents)
 	{
@@ -794,7 +815,7 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 					if (word_width != 0 )
 					{
 						const WCHAR *word_back = word;
-						*word_back--;
+						--word_back;
 						if (*word_back == L' ')
 						{
 							line_width -= word_width;
@@ -802,7 +823,7 @@ void	Render2DSentenceClass::Build_Sentence_Centered (const WCHAR *text, int *hkX
 						}
 					}
 					//
-					*word++;
+					++word;
 					calcHotKeyX = true;
 				}
 				
@@ -1075,7 +1096,7 @@ Vector2	Render2DSentenceClass::Build_Sentence_Not_Centered (const WCHAR *text, i
 					float word_width	= char_spacing;
 					while ((*word != 0) && (*word > L' ')) {
 						if(ParseHotKey && (*word == L'&') && (*word+1 != 0) && (*word+1 > L' ') && (*word+1 != L'\n'))
-							*word++;
+							++word;
 						word_width += Font->Get_Char_Spacing (*word++);
 					}
 
@@ -1192,17 +1213,25 @@ Render2DSentenceClass::Build_Sentence (const WCHAR *text, int *hkX, int *hkY)
 //
 ////////////////////////////////////////////////////////////////////////////////////
 FontCharsClass::FontCharsClass (void) :
+#ifdef _WIN32
 	OldGDIFont(	NULL ),
 	OldGDIBitmap( NULL ),
 	GDIFont( NULL ),
 	GDIBitmap( NULL ),
 	GDIBitmapBits ( NULL ),
 	MemDC( NULL ),
+#else
+	FTLibrary( NULL ),
+	FTFace( NULL ),
+#endif
 	CurrPixelOffset( 0 ),
 	PointSize( 0 ),
 	CharHeight( 0 ),
+	CharAscent( 0 ),
+	CharOverhang( 0 ),
+	PixelOverlap( 0 ),
 	UnicodeCharArray( NULL ),
-	FirstUnicodeChar( 0xFFFF ),
+	FirstUnicodeChar( 0xFFFFFFFFu ),
 	LastUnicodeChar( 0 ),
 	IsBold (false)
 {
@@ -1220,7 +1249,7 @@ FontCharsClass::FontCharsClass (void) :
 FontCharsClass::~FontCharsClass (void) 
 {
 	while ( BufferList.Count() ) {
-		delete [] BufferList[0];
+		delete BufferList[0];
 		BufferList.Delete(0);
 	}
 
@@ -1348,6 +1377,94 @@ FontCharsClass::Blit_Char (WCHAR ch, uint16 *dest_ptr, int dest_stride, int x, i
 const FontCharsClassCharDataStruct *
 FontCharsClass::Store_GDI_Char (WCHAR ch)
 {
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	FT_Face ft_face = static_cast<FT_Face>(FTFace);
+	int cell_width = PixelOverlap + 1;
+	int x_origin = 0;
+	int bmp_left = 0;
+	int bmp_top = 0;
+	int bmp_w = 0;
+	int bmp_h = 0;
+	bool has_glyph = false;
+
+	if (ft_face != NULL) {
+		FT_ULong codepoint = static_cast<FT_ULong>(static_cast<uint32>(ch));
+		FT_UInt glyph_index = FT_Get_Char_Index(ft_face, codepoint);
+		if (glyph_index == 0 && codepoint != 0 && codepoint != ' ') {
+			glyph_index = FT_Get_Char_Index(ft_face, static_cast<FT_ULong>('?'));
+		}
+		if (FT_Load_Glyph(ft_face, glyph_index, FT_LOAD_DEFAULT | FT_LOAD_RENDER) == 0) {
+			FT_GlyphSlot slot = ft_face->glyph;
+			int advance = static_cast<int>((slot->advance.x + 32) >> 6);
+			bmp_left = slot->bitmap_left;
+			bmp_top = slot->bitmap_top;
+			bmp_w = static_cast<int>(slot->bitmap.width);
+			bmp_h = static_cast<int>(slot->bitmap.rows);
+			x_origin = (bmp_left < 0) ? -bmp_left : 0;
+			int glyph_right = x_origin + bmp_left + bmp_w;
+			cell_width = std::max(advance, glyph_right) + PixelOverlap;
+			if (cell_width < PixelOverlap + 1) {
+				cell_width = PixelOverlap + 1;
+			}
+			has_glyph = true;
+		}
+	}
+
+	if (CharHeight <= 0) {
+		CharHeight = std::max(PointSize, 1);
+	}
+
+	Update_Current_Buffer(cell_width + PixelOverlap);
+	uint16 *curr_buffer_p = BufferList[BufferList.Count () - 1]->Buffer + CurrPixelOffset;
+	const int total_pixels = cell_width * CharHeight;
+	::memset(curr_buffer_p, 0, static_cast<size_t>(total_pixels) * sizeof(uint16));
+
+	if (has_glyph && ft_face != NULL && bmp_w > 0 && bmp_h > 0) {
+		const FT_Bitmap &bitmap = ft_face->glyph->bitmap;
+		const int pitch = (bitmap.pitch < 0) ? -bitmap.pitch : bitmap.pitch;
+		for (int row = 0; row < bmp_h; ++row) {
+			int dst_y = CharAscent - bmp_top + row;
+			if (dst_y < 0 || dst_y >= CharHeight) {
+				continue;
+			}
+			const uint8 *src_row = bitmap.buffer + row * pitch;
+			uint16 *dst_row = curr_buffer_p + dst_y * cell_width;
+			for (int col = 0; col < bmp_w; ++col) {
+				int dst_x = x_origin + bmp_left + col;
+				if (dst_x < 0 || dst_x >= cell_width) {
+					continue;
+				}
+				uint8 pixel_value = 0;
+				if (bitmap.pixel_mode == FT_PIXEL_MODE_GRAY) {
+					pixel_value = src_row[col];
+				} else if (bitmap.pixel_mode == FT_PIXEL_MODE_MONO) {
+					pixel_value = (src_row[col >> 3] & (0x80u >> (col & 7))) ? 0xFFu : 0x00u;
+				}
+				if (pixel_value != 0) {
+					uint8 alpha_value = static_cast<uint8>((pixel_value >= 248) ? 0xFu : ((pixel_value + 8) >> 4));
+					if (alpha_value == 0) {
+						alpha_value = 1;
+					}
+					dst_row[dst_x] = static_cast<uint16>(0x0FFFu | (static_cast<uint16>(alpha_value) << 12));
+				}
+			}
+		}
+	}
+
+	FontCharsClassCharDataStruct *char_data = W3DNEW FontCharsClassCharDataStruct;
+	char_data->Value = ch;
+	char_data->Width = static_cast<short>(cell_width);
+	char_data->Buffer = curr_buffer_p;
+
+	if (static_cast<uint32>(ch) < 256u) {
+		ASCIICharArray[static_cast<uint32>(ch)] = char_data;
+	} else {
+		UnicodeCharArray[static_cast<uint32>(ch) - FirstUnicodeChar] = char_data;
+	}
+
+	CurrPixelOffset += ((cell_width + PixelOverlap) * CharHeight);
+	return char_data;
+#else
 	int width	= PointSize * 2;
 	int height	= PointSize * 2;
 
@@ -1465,6 +1582,7 @@ FontCharsClass::Store_GDI_Char (WCHAR ch)
 	//	Return the index of the entry we just added
 	//
 	return char_data;
+#endif
 }
 
 
@@ -1485,7 +1603,7 @@ FontCharsClass::Update_Current_Buffer (int char_width)
 		//
 		//	Would we extend past this buffer?
 		//
-		if ( (CurrPixelOffset + (char_width * CharHeight)) > CHAR_BUFFER_LEN ) {
+		if ( (CurrPixelOffset + ((char_width + PixelOverlap) * CharHeight)) > CHAR_BUFFER_LEN ) {
 			needs_new_buffer = true;
 		}
 	}
@@ -1512,6 +1630,94 @@ FontCharsClass::Update_Current_Buffer (int char_width)
 void
 FontCharsClass::Create_GDI_Font (const char *font_name)
 {
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	Free_GDI_Font();
+
+	const char *resolved_name = (font_name && font_name[0] != '\0') ? font_name : "Arial";
+	bool doingGenerals = false;
+	if (::strcmp(resolved_name, "Generals") == 0) {
+		resolved_name = "Arial";
+		doingGenerals = true;
+	}
+
+	// Calculate pixel height matching Win32 96 DPI: MulDiv(PointSize, 96, 72)
+	const int dotsPerInch = 96;
+	int pixel_height = (PointSize > 0) ? ((PointSize * dotsPerInch + 36) / 72) : 12;
+	if (pixel_height < 1) {
+		pixel_height = 1;
+	}
+
+	PixelOverlap = pixel_height / 8;
+	if (PixelOverlap < 0) PixelOverlap = 0;
+	if (PixelOverlap > 4) PixelOverlap = 4;
+
+	CharHeight = pixel_height;
+	CharAscent = (pixel_height * 4) / 5;
+	CharOverhang = 0;
+
+	FT_Library ft_lib = NULL;
+	if (FT_Init_FreeType(&ft_lib) != 0 || ft_lib == NULL) {
+		return;
+	}
+	FTLibrary = ft_lib;
+
+	// Resolve requested font name via Fontconfig (maps Arial, Times New Roman, Tahoma, etc.)
+	std::string font_path;
+	FcConfig *fc_config = FcInitLoadConfigAndFonts();
+	if (fc_config != NULL) {
+		FcPattern *pattern = FcPatternCreate();
+		if (pattern != NULL) {
+			FcPatternAddString(pattern, FC_FAMILY, reinterpret_cast<const FcChar8 *>(resolved_name));
+			FcPatternAddInteger(pattern, FC_WEIGHT, IsBold ? FC_WEIGHT_BOLD : FC_WEIGHT_REGULAR);
+			FcPatternAddInteger(pattern, FC_SLANT, FC_SLANT_ROMAN);
+			FcPatternAddBool(pattern, FC_SCALABLE, FcTrue);
+			FcConfigSubstitute(fc_config, pattern, FcMatchPattern);
+			FcDefaultSubstitute(pattern);
+
+			FcResult fc_result = FcResultNoMatch;
+			FcPattern *matched = FcFontMatch(fc_config, pattern, &fc_result);
+			if (matched != NULL) {
+				FcChar8 *file_str = NULL;
+				if (FcPatternGetString(matched, FC_FILE, 0, &file_str) == FcResultMatch && file_str != NULL) {
+					font_path = reinterpret_cast<const char *>(file_str);
+				}
+				FcPatternDestroy(matched);
+			}
+			FcPatternDestroy(pattern);
+		}
+		FcConfigDestroy(fc_config);
+	}
+
+	FT_Face ft_face = NULL;
+	if (!font_path.empty()) {
+		if (FT_New_Face(ft_lib, font_path.c_str(), 0, &ft_face) != 0) {
+			ft_face = NULL;
+		}
+	}
+
+	if (ft_face != NULL) {
+		FTFace = ft_face;
+		FT_Select_Charmap(ft_face, FT_ENCODING_UNICODE);
+		FT_UInt pixel_width = doingGenerals ? static_cast<FT_UInt>(std::max(1, static_cast<int>(pixel_height * 0.90f))) : 0u;
+		FT_Set_Pixel_Sizes(ft_face, pixel_width, static_cast<FT_UInt>(pixel_height));
+
+		int ascender = static_cast<int>(ft_face->size->metrics.ascender >> 6);
+		int descender = static_cast<int>(-(ft_face->size->metrics.descender >> 6));
+		int line_height = static_cast<int>(ft_face->size->metrics.height >> 6);
+		if (ascender <= 0) {
+			ascender = (pixel_height * 4) / 5;
+		}
+		if (descender < 0) {
+			descender = 0;
+		}
+		CharAscent = ascender;
+		CharHeight = std::max(std::max(line_height, ascender + descender), pixel_height);
+		if (CharHeight < 1) {
+			CharHeight = 1;
+		}
+		CharOverhang = 0;
+	}
+#else
 	HDC screen_dc = ::GetDC ((HWND)WW3D::Get_Window());
 
 	const char *fontToUseForGenerals = "Arial";
@@ -1603,6 +1809,7 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 	if (doingGenerals) {
 		CharOverhang = 0;
 	}
+#endif
 }
 
 
@@ -1614,6 +1821,17 @@ FontCharsClass::Create_GDI_Font (const char *font_name)
 void
 FontCharsClass::Free_GDI_Font (void)
 {
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	if (FTFace != NULL) {
+		FT_Done_Face(static_cast<FT_Face>(FTFace));
+		FTFace = NULL;
+	}
+	if (FTLibrary != NULL) {
+		FT_Done_FreeType(static_cast<FT_Library>(FTLibrary));
+		FTLibrary = NULL;
+	}
+	return ;
+#else
 	//
 	//	Select the old font back into the DC and delete
 	// our font object
@@ -1643,6 +1861,7 @@ FontCharsClass::Free_GDI_Font (void)
 	}
 
 	return ;
+#endif
 }
 
 
@@ -1706,23 +1925,24 @@ FontCharsClass::Is_Font (const char *font_name, int point_size, bool is_bold)
 void
 FontCharsClass::Grow_Unicode_Array (WCHAR ch)
 {
+	const uint32 codepoint = static_cast<uint32>(ch);
 	//
 	//	Don't do anything if character is in the ASCII range
 	//
-	if ( ch < 256 ) {
+	if ( codepoint < 256u ) {
 		return ;
 	}
 
 	//
 	//	Don't do anything if character is in the currently allocated range
 	//
-	if ( ch >= FirstUnicodeChar && ch <= LastUnicodeChar ) {
+	if ( UnicodeCharArray != NULL && codepoint >= FirstUnicodeChar && codepoint <= LastUnicodeChar ) {
 		return ;
 	} 
 
-	uint16 first_index	= min( FirstUnicodeChar, ch );
-	uint16 last_index		= max( LastUnicodeChar, ch );
-	uint16 count			= (last_index - first_index) + 1;
+	uint32 first_index	= (UnicodeCharArray != NULL) ? min( FirstUnicodeChar, codepoint ) : codepoint;
+	uint32 last_index		= (UnicodeCharArray != NULL) ? max( LastUnicodeChar, codepoint ) : codepoint;
+	uint32 count			= (last_index - first_index) + 1u;
 
 	//
 	//	Allocate enough memory to hold the new cells

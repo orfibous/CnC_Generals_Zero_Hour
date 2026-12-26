@@ -91,7 +91,7 @@ static class LoaderThreadClass : public ThreadClass
 	static void Add_Task_To_Finished_List(TextureLoadTaskClass* task);
 
 public:
-	LoaderThreadClass::LoaderThreadClass() : ThreadClass() {}
+	LoaderThreadClass() : ThreadClass() {}
 
 	void Thread_Function();
 
@@ -115,8 +115,13 @@ void TextureLoader::Init()
 
 void TextureLoader::Deinit()
 {
-	CriticalSectionClass::LockClass m(mutex);
-	thread.Stop();
+#ifdef _WIN32
+    CriticalSectionClass::LockClass m(mutex);
+    thread.Stop();
+#else
+    thread.Stop();
+    CriticalSectionClass::LockClass m(mutex);
+#endif
 
 	ThumbnailClass::Deinit();
 }
