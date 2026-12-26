@@ -1,0 +1,32 @@
+# Build outputs
+build/
+cmake-build-*/
+out/
+compile_commands.json
+
+# CMake local overrides
+CMakeUserPresets.json
+
+# IDEs & editors
+.idea/
+.vscode/
+.vs/
+.cache/
+*.swp
+*.swo
+*~
+
+# Linux build artifacts
+*.o
+*.a
+*.so
+*.so.*
+*.d
+*.gcno
+*.gcda
+*.gcov
+
+# Runtime logs and local game data overrides
+*.log
+Generals/Run/Data/
+GeneralsMD/Run/Data/

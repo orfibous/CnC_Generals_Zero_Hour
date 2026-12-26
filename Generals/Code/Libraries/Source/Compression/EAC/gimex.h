@@ -95,7 +95,7 @@ typedef unsigned char GCHANNEL;
 
 #ifndef ARGB
 #define ARGB ARGB
-#if defined(_MSC_VER) || defined(__i386__)
+#if defined(_MSC_VER) || defined(__i386__) || defined(__x86_64__) || defined(__amd64__) || (defined(__BYTE_ORDER__) && __BYTE_ORDER__ == __ORDER_LITTLE_ENDIAN__)
 
     typedef struct
     {
