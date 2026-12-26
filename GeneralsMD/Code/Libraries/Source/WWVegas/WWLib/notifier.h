@@ -40,14 +40,18 @@
 
 // Reduce warning level for STL
 #if defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma warning(push, 3)
+#endif
 #endif
 
 #include <vector>
 #include <algorithm>
 
 #if defined(_MSC_VER)
+#ifdef _MSC_VER
 #pragma warning(pop)
+#endif
 #endif
 
 #include <assert.h>

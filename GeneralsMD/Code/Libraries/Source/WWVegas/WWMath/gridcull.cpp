@@ -96,6 +96,7 @@ struct IOGridParametersStruct
 	uint32				CellCount[3];
 	float32				MaxObjExtent;
 };
+static_assert(sizeof(IOGridParametersStruct) == 52, "Grid wire layout must remain 32-bit");
 
 
 /*************************************************************************
@@ -179,7 +180,7 @@ GridCullSystemClass::GridCullSystemClass(void) :
 GridCullSystemClass::~GridCullSystemClass(void)
 {
 	if (Cells != NULL) {
-		delete Cells;
+		delete[] Cells;
 		Cells = NULL;
 	}
 }

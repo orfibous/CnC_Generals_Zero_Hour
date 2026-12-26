@@ -48,9 +48,9 @@
 
 // #include	"win.h"
 
-#ifdef _UNIX
+#if !defined(_WIN32)
 #include <stdio.h>
-#include "osdep.h"
+
   #define	NULL_HANDLE	 	NULL	
   #define	HANDLE_TYPE		FILE*	
 #else
@@ -141,7 +141,7 @@ class RawFileClass : public FileClass
 		/*
 		**	This is the low level DOS handle. A -1 indicates an empty condition.
 		*/
-		#ifdef _UNIX
+		#if !defined(_WIN32)
 			FILE*  Handle;
 		#else
 			void * Handle;

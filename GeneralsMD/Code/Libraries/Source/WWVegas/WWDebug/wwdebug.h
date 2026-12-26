@@ -40,6 +40,7 @@
 
 #ifndef WWDEBUG_H
 #define WWDEBUG_H
+#include "always.h"
 				
 // The macro MESSAGE allows user to put:
 // #pragma MESSAGE("Hello world")
@@ -105,7 +106,7 @@ void					WWDebug_DBWin32_Message_Handler( const char * message);
 ** WWDEBUG_SAY(("dir = %f\n",dir));
 */
 
-#include "../../../../GameEngine/Include/Common/Debug.h"
+#include "Common/Debug.h"
 
 #ifdef DEBUG_LOGGING
 #define WWDEBUG_SAY(x)							DEBUG_LOG(x)
@@ -117,7 +118,9 @@ void					WWDebug_DBWin32_Message_Handler( const char * message);
 
 // WW3d is compiled at warning level 4, causes DEBUG_ASSERTCRASH to generate 
 // the 4127 warning (constant conditional expression)
+#ifdef _MSC_VER
 #pragma warning(disable:4127)
+#endif
 #define WWRELEASE_SAY(x)						WWDebug_Printf x
 #define WWRELEASE_WARNING(x)					WWDebug_Printf_Warning x
 #define WWRELEASE_ERROR(x)						WWDebug_Printf_Error x
@@ -141,10 +144,10 @@ void					WWDebug_DBWin32_Message_Handler( const char * message);
 ** The WWDEBUG_BREAK macro will cause the application to break into
 ** the debugger...
 */
-#ifdef WWDEBUG
-#define WWDEBUG_BREAK							_asm int 0x03
+#if defined(_MSC_VER)
+#define WWDEBUG_BREAK _asm int 0x03
 #else
-#define WWDEBUG_BREAK							_asm int 0x03
+#define WWDEBUG_BREAK __builtin_trap()
 #endif
 
 /*

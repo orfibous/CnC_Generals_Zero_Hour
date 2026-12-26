@@ -16,6 +16,13 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#pragma once
+#include "mutex.h"
+
+#else
+
+
 /***********************************************************************************************
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               ***
  ***********************************************************************************************
@@ -75,3 +82,4 @@ private:
 
 
 #endif
+#endif // _WIN32

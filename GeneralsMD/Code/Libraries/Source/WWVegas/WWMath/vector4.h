@@ -93,7 +93,7 @@ public:
 	WWINLINE Vector4 operator+() const { return *this; } 
 
 	WWINLINE Vector4 & operator += (const Vector4 & v) { X += v.X; Y += v.Y; Z += v.Z; W += v.W; return *this; }	
-	WWINLINE Vector4 & operator -= (const Vector4 & v) { X -= v.X; Y -= v.Y; Z -= v.Z; W += v.W; return *this; }		
+	WWINLINE Vector4 & operator -= (const Vector4 & v) { X -= v.X; Y -= v.Y; Z -= v.Z; W -= v.W; return *this; }
 	WWINLINE Vector4 & operator *= (float k) { X = X*k; Y=Y*k; Z=Z*k; W=W*k; return *this; }
 	WWINLINE Vector4 & operator /= (float k) { k=1.0f/k; X = X*k; Y=Y*k; Z=Z*k; W=W*k; return *this; }
 
@@ -384,7 +384,7 @@ WWINLINE void Vector4::Lerp(const Vector4 & a, const Vector4 & b, float alpha,Ve
    set_result->X = (a.X + (b.X - a.X)*alpha);
 	set_result->Y = (a.Y + (b.Y - a.Y)*alpha);
 	set_result->Z = (a.Z + (b.Z - a.Z)*alpha);
-	set_result->X = (a.W + (b.W - a.W)*alpha);
+	set_result->W = (a.W + (b.W - a.W)*alpha);
 }
 
 /***********************************************************************************************

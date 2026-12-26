@@ -140,7 +140,7 @@ See [docs/LINUX_MIGRATION_PLAN.md](docs/LINUX_MIGRATION_PLAN.md) for the full co
 
 - **Phase 0 (Complete):** Repository setup, CMake + Ninja + presets (`GCC` & `Clang`), EAC compression codecs (`zh_compression_eac` / `gen_compression_eac`) building cleanly on Linux x86_64.
 - **Phase 1 (Complete) — Foundation & Portability Layer:** Normalized backslash & case-mismatched includes (`scripts/check_includes.py`), added `Platform/PlatformCompat.h` (`cnc_platform`), ported `BaseType.h`, `PreRTS.h`, `STLTypedefs.h` (STLport -> C++17 STL), wired `Compression` (`zh_compression` / `gen_compression` with EAC + system `ZLIB`), and added CTest verification.
-- **Phase 2 — Core `WWVegas` Libraries:** Port `WWDebug`, `WWLib`, `WWMath`, `WWSaveLoad`, `Wwutil` (replacing Win32 file/thread/time calls and x86 `__asm`).
+- **Phase 2 (Complete) — Core `WWVegas` Libraries:** Ported `WWDebug`, `WWLib` (62 runtime sources), `WWMath` (35 sources), `WWSaveLoad` (12 sources), and `Wwutil` (2 sources) into `zh_ww*` with zero warnings and passing whole-archive CTest & ASan/UBSan suites on GCC & Clang.
 - **Phase 3 — Headless `GameEngine`:** Compile `Common`, `GameLogic`, `GameNetwork` (with GameSpy/WOLBrowser stubbed), and `GameClient` interfaces on Linux.
 - **Phase 4 — `LinuxDevice` & Entry Point:** Implement Linux equivalents of `Win32Device` (SDL window/input, POSIX local & `.BIG` filesystem), `OpenALAudioDevice`, `FFmpegVideoDevice` (or stub), and POSIX `main()`.
 - **Phase 5 — Renderer (`WW3D2` & `W3DDevice`):** Replace Direct3D 8 (`dx8wrapper`, vertex/index buffers, textures, fixed-function/shader pipeline) with OpenGL/Vulkan/SDL_gpu and FreeType 2 font rendering.

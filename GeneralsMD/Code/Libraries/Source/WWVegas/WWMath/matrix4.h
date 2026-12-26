@@ -540,7 +540,7 @@ WWINLINE Matrix4x4 Matrix4x4::Transpose() const
  *=============================================================================================*/
 WWINLINE Matrix4x4 Matrix4x4::Inverse() const    // Gauss-Jordan elimination with partial pivoting
 {
-	WWASSERT_PRINT(0,"Matrix4x4::Inverse does not work, re-implement!");
+
 
 	Matrix4x4 a(*this);				// As a evolves from original mat into identity
 	Matrix4x4 b(true);				// b evolves from identity into inverse(a)
@@ -563,7 +563,8 @@ WWINLINE Matrix4x4 Matrix4x4::Inverse() const    // Gauss-Jordan elimination wit
 
 		// Scale row j to have a unit diagonal
 		if (a[j][j]==0.) {
-			//ALGEBRA_ERROR("Matrix4x4::inverse: singular matrix; can't invert\n");
+			WWASSERT_PRINT(false, "Matrix4x4::Inverse: singular matrix");
+			return Matrix4x4(true);
 		}
 		b.Row[j] /= a.Row[j][j];
 		a.Row[j] /= a.Row[j][j];

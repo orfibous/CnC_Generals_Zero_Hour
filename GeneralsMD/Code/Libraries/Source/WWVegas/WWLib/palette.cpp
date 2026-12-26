@@ -69,7 +69,7 @@ PaletteClass::PaletteClass(RGBClass const & rgb)
 
 PaletteClass::PaletteClass(unsigned char *binary_palette)
 {
-	memcpy(&Palette[0], binary_palette, sizeof(Palette));
+	for (int i=0;i<COLOR_COUNT;++i) { Palette[i].Red=binary_palette[i*3]; Palette[i].Green=binary_palette[i*3+1]; Palette[i].Blue=binary_palette[i*3+2]; }
 }
 
 /***********************************************************************************************
@@ -114,7 +114,7 @@ PaletteClass & PaletteClass::operator = (PaletteClass const & palette)
 {
 	if (this == &palette) return(*this);
 
-	memcpy(&Palette[0], &palette.Palette[0], sizeof(Palette));
+	for (int i=0;i<COLOR_COUNT;++i) Palette[i]=palette.Palette[i];
 	return(*this);
 }
 

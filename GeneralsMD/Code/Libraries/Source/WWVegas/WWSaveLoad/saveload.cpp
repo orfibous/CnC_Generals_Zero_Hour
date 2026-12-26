@@ -46,7 +46,7 @@
 #include "wwprofile.h"
 
 #pragma warning(disable:4201) // warning C4201: nonstandard extension used : nameless struct/union
-#include <windows.h>
+#include "Platform/PlatformCompat.h"
 #include "systimer.h"
 
 
@@ -109,7 +109,7 @@ bool SaveLoadSystemClass::Load (ChunkLoadClass &cload,bool auto_post_load)
 // Nework update macro for post loader.
 #define UPDATE_NETWORK 											\
 	if (network_callback) {                            \
-		unsigned long time2 = TIMEGETTIME();            \
+		uint32 time2 = TIMEGETTIME();            \
 		if (time2 - time > 20) {                        \
 			network_callback();                          \
 			time = time2;                                \
@@ -118,7 +118,7 @@ bool SaveLoadSystemClass::Load (ChunkLoadClass &cload,bool auto_post_load)
 
 bool SaveLoadSystemClass::Post_Load_Processing (void(*network_callback)(void))
 {
-	unsigned long time = TIMEGETTIME();
+	uint32 time = TIMEGETTIME();
 
 	// Call PostLoad on each PersistClass that wanted post-load
 	PostLoadableClass * obj = PostLoadList.Remove_Head();

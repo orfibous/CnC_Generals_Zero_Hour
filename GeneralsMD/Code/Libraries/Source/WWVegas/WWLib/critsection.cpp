@@ -16,6 +16,12 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "critsection.h"
+
+#else
+
+
 /***********************************************************************************************
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               ***
  ***********************************************************************************************
@@ -81,3 +87,4 @@ CriticalSectionClass::LockClass::~LockClass()
 {
 	crit.Exit();
 }
+#endif // _WIN32

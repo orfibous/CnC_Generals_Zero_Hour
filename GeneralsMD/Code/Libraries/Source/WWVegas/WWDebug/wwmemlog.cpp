@@ -43,7 +43,13 @@
 #include "wwdebug.h"
 #include "Vector.H"
 #include "FastAllocator.h"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+#include "thread.h"
+#include <mutex>
+#endif
 
 #define USE_FAST_ALLOCATOR
 
@@ -95,7 +101,7 @@ static unsigned FreeCount;
 ** Name for each memory category.  I'm padding the array with some "undefined" strings in case
 ** someone forgets to set the name when adding a new category.
 */
-static char * _MemoryCategoryNames[] =
+static const char * _MemoryCategoryNames[] =
 {
 	"UNKNOWN",
 	"Geometry",
@@ -251,6 +257,7 @@ private:
 static MemLogClass *				_TheMemLog = NULL;
 static bool							_MemLogAllocated = false;
 
+#ifdef _WIN32
 #if MEMLOG_USE_MUTEX
 static void *						_MemLogMutex = NULL;
 static int							_MemLogLockCounter = 0;
@@ -359,6 +366,12 @@ WWINLINE void Unlock_Mem_Log_Mutex(void)
 #endif
 }
 
+#else
+static std::recursive_mutex &Mem_Log_Mutex() { static std::recursive_mutex m; return m; }
+WWINLINE void Lock_Mem_Log_Mutex() { Mem_Log_Mutex().lock(); }
+WWINLINE void Unlock_Mem_Log_Mutex() { Mem_Log_Mutex().unlock(); }
+#endif // _WIN32
+
 class MemLogMutexLockClass
 {
 public:
@@ -392,7 +405,7 @@ ActiveCategoryStackClass::operator = (const ActiveCategoryStackClass & that)
 ***************************************************************************************************/
 ActiveCategoryStackClass & ActiveCategoryClass::Get_Active_Stack(void)
 {
-	int current_thread = ::GetCurrentThreadId();
+	int current_thread = ThreadClass::_Get_Current_Thread_ID();
 
 	/*
 	** If we already have an allocated category stack for the current thread,

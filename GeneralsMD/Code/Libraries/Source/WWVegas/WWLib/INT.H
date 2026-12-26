@@ -52,11 +52,7 @@
 
 template<class T> struct RemainderTable;
 template<class T> T Gcd(const T & a, const T & n);
-#ifdef _UNIX
  #define FN_TEMPLATE <>
-#else
- #define FN_TEMPLATE
-#endif
 
 
 template<int PRECISION>
@@ -100,7 +96,7 @@ class Int {
 		int ByteCount(void) const {return(XMP_Count_Bytes(&reg[0], PRECISION));}
 		int BitCount(void) const {return(XMP_Count_Bits(&reg[0], PRECISION));}
 		bool Is_Negative(void) const {return(XMP_Is_Negative(&reg[0], PRECISION));}
-		unsigned MaxBitPrecision() const {return PRECISION*(sizeof(unsigned long)*CHAR_BIT);}
+		unsigned MaxBitPrecision() const {return PRECISION*(sizeof(digit)*CHAR_BIT);}
 		bool IsSmallPrime(void) const {return(XMP_Is_Small_Prime(&reg[0], PRECISION));}
 		bool SmallDivisorsTest(void) const {return(XMP_Small_Divisors_Test(&reg[0], PRECISION));}
 		bool FermatTest(unsigned rounds) const {return(XMP_Fermat_Test(&reg[0], rounds, PRECISION));}
@@ -302,7 +298,11 @@ T Generate_Prime(Straw & rng, int pbits, T const *)
 #define	MAX_UNIT_PRECISION	(MAX_BIT_PRECISION/UNITSIZE)
 
 
-typedef Int<MAX_UNIT_PRECISION>	bignum;
+typedef Int<MAX_UNIT_PRECISION> bignum;
+template<> int bignum::Error;
+template<> bool bignum::Carry;
+template<> bool bignum::Borrow;
+template<> bignum bignum::Remainder;
 typedef Int<MAX_UNIT_PRECISION>	BigInt;
 
 

@@ -120,7 +120,7 @@ int RandomClass::operator ()(void)
 	**	Extract the 'random' bits from the seed and return that value as the
 	**	random number result.
 	*/
-	return((Seed >> THROW_AWAY_BITS) & (~((~0) << SIGNIFICANT_BITS)));
+	return((Seed >> THROW_AWAY_BITS) & (((1u << SIGNIFICANT_BITS)-1u)));
 }
 
 
@@ -234,19 +234,19 @@ int Random2Class::operator() (int minval, int maxval)
 **	and thus prevents the algorithm from breaking down as a result.
 */
 int Random3Class::Mix1[20] = {
-	0x0baa96887, 0x01e17d32c, 0x003bcdc3c, 0x00f33d1b2,
-	0x076a6491d, 0x0c570d85d, 0x0e382b1e3, 0x078db4362,
-	0x07439a9d4, 0x09cea8ac5, 0x089537c5c, 0x02588f55d,
-	0x0415b5e1d, 0x0216e3d95, 0x085c662e7, 0x05e8ab368,
-	0x03ea5cc8c, 0x0d26a0f74, 0x0f3a9222b, 0x048aad7e4
+	static_cast<int>(0x0baa96887u), 0x01e17d32c, 0x003bcdc3c, 0x00f33d1b2,
+	0x076a6491d, static_cast<int>(0x0c570d85du), static_cast<int>(0x0e382b1e3u), 0x078db4362,
+	0x07439a9d4, static_cast<int>(0x09cea8ac5u), static_cast<int>(0x089537c5cu), 0x02588f55d,
+	0x0415b5e1d, 0x0216e3d95, static_cast<int>(0x085c662e7u), 0x05e8ab368,
+	0x03ea5cc8c, static_cast<int>(0x0d26a0f74u), static_cast<int>(0x0f3a9222bu), 0x048aad7e4
 };
 
 int Random3Class::Mix2[20] = {
-	0x04b0f3b58, 0x0e874f0c3, 0x06955c5a6, 0x055a7ca46,
-	0x04d9a9d86, 0x0fe28a195, 0x0b1ca7865, 0x06b235751,
-	0x09a997a61, 0x0aa6e95c8, 0x0aaa98ee1, 0x05af9154c,
-	0x0fc8e2263, 0x0390f5e8c, 0x058ffd802, 0x0ac0a5eba,
-	0x0ac4874f6, 0x0a9df0913, 0x086be4c74, 0x0ed2c123b
+	0x04b0f3b58, static_cast<int>(0x0e874f0c3u), 0x06955c5a6, 0x055a7ca46,
+	0x04d9a9d86, static_cast<int>(0x0fe28a195u), static_cast<int>(0x0b1ca7865u), 0x06b235751,
+	static_cast<int>(0x09a997a61u), static_cast<int>(0x0aa6e95c8u), static_cast<int>(0x0aaa98ee1u), 0x05af9154c,
+	static_cast<int>(0x0fc8e2263u), 0x0390f5e8c, 0x058ffd802, static_cast<int>(0x0ac0a5ebau),
+	static_cast<int>(0x0ac4874f6u), static_cast<int>(0x0a9df0913u), static_cast<int>(0x086be4c74u), static_cast<int>(0x0ed2c123bu)
 };
 
 
@@ -342,13 +342,13 @@ int Random3Class::operator() (int minval, int maxval)
 /* Period parameters */  
 #define N 624
 #define M 397
-#define MATRIX_A 0x9908b0df   /* constant vector a */
-#define UPPER_MASK 0x80000000 /* most significant w-r bits */
+#define MATRIX_A 0x9908b0dfu   /* constant vector a */
+#define UPPER_MASK static_cast<int>(0x80000000u) /* most significant w-r bits */
 #define LOWER_MASK 0x7fffffff /* least significant r bits */
 
 /* Tempering parameters */   
-#define TEMPERING_MASK_B 0x9d2c5680
-#define TEMPERING_MASK_C 0xefc60000
+#define TEMPERING_MASK_B static_cast<int>(0x9d2c5680u)
+#define TEMPERING_MASK_C static_cast<int>(0xefc60000u)
 #define TEMPERING_SHIFT_U(y)  (y >> 11)
 #define TEMPERING_SHIFT_S(y)  (y << 7)
 #define TEMPERING_SHIFT_T(y)  (y << 15)
@@ -362,9 +362,9 @@ Random4Class::Random4Class(unsigned int seed)
     /*    Vol. 2 (2nd Ed.), pp102]                  */
 	if (!seed) seed=4375;
 
-    mt[0]= seed & 0xffffffff;
+    mt[0]= seed & static_cast<int>(0xffffffffu);
     for (mti=1; mti<N; mti++)
-        mt[mti] = (69069 * mt[mti-1]) & 0xffffffff;	
+        mt[mti] = (69069 * mt[mti-1]) & static_cast<int>(0xffffffffu);
 	 // mti is N+1 after this
 }
 

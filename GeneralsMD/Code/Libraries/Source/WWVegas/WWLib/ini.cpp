@@ -1,3 +1,7 @@
+#ifndef _WIN32
+#include <alloca.h>
+#define _alloca alloca
+#endif
 /*
 **	Command & Conquer Generals Zero Hour(tm)
 **	Copyright 2025 Electronic Arts Inc.
@@ -114,7 +118,9 @@
 
 #if defined(__WATCOMC__)
 // Disable the "temporary object used to initialize a non-constant reference" warning.
+#ifdef _MSC_VER
 #pragma warning 665 9
+#endif
 #endif
 
 
@@ -473,7 +479,7 @@ int INIClass::Load(Straw & ffile)
 				strtrim(divider);
 				if (!strlen(divider)) {
 					if (KeepBlankEntries)
-						divider = " ";
+						divider = const_cast<char *>(" ");
 					else
 						continue;
 				}
@@ -539,7 +545,7 @@ int INIClass::Load(Straw & ffile)
 				strtrim(divider);
 				if (!strlen(divider)) {
 					if (KeepBlankEntries)
-						divider = " ";
+						divider = const_cast<char *>(" ");
 					else
 						continue;
 				}
@@ -1559,7 +1565,7 @@ double INIClass::Get_Double(char const * section, char const * entry, double def
 
 	INIEntry * entryptr = Find_Entry(section, entry);
 	if (entryptr != NULL && entryptr->Value != NULL) {
-		float val = defvalue;
+		double val = defvalue;
 		sscanf(entryptr->Value, "%lf", &val);
 		defvalue = val;
 		if (strchr(entryptr->Value, '%') != NULL) {
@@ -2357,7 +2363,7 @@ void INIClass::DuplicateCRCError(const char *message, const char *section, const
 	_snprintf(buffer, sizeof(buffer), "%s - Duplicate Entry \"%s\" in section \"%s\" (%s)\n", message,
 		entry, section, Filename);
 
-	OutputDebugString(buffer);
+	WWDebug_Printf("%s", buffer);
 	assert(0);
 
 #ifdef NDEBUG

@@ -58,10 +58,11 @@
 #define VECTOR_H
 
 #include "always.h"
+#include <algorithm>
 #include	<assert.h>
 #include	<stdlib.h>
 #include <string.h>
-#include <new.h>
+#include <new>
 
 #ifdef _MSC_VER
 #pragma warning (disable : 4702) // unreachable code, happens with some uses of these templates
@@ -486,6 +487,14 @@ bool VectorClass<T>::Resize(int newsize, T const * array)
 template<class T>
 class DynamicVectorClass : public VectorClass<T>
 {
+protected:
+    using VectorClass<T>::Vector;
+    using VectorClass<T>::VectorMax;
+    using VectorClass<T>::IsAllocated;
+    using VectorClass<T>::IsValid;
+public:
+    using VectorClass<T>::Length;
+    using VectorClass<T>::ID;
 	public:
 		DynamicVectorClass(unsigned size=0, T const * array=0);
 
@@ -792,7 +801,7 @@ bool DynamicVectorClass<T>::Insert(int index,T const & object)
 	**	There is room for the new object now. Add it at the desired position.
 	*/
 	if (index < ActiveCount) {
-		memmove(&(*this)[index+1], &(*this)[index], (ActiveCount-index) * sizeof(T));
+		std::copy_backward(this->Vector + index, this->Vector + ActiveCount, this->Vector + ActiveCount + 1);
 	}
 	(*this)[index] = object;
 	ActiveCount++;
@@ -1015,7 +1024,8 @@ class BooleanVectorClass
 		int First_False(void) const {
 			if (LastIndex != -1) Fixup(-1);
 
-			int retval = First_False_Bit(&BitArray[0]);
+			int retval=0;
+            while (retval<BitCount && Get_Bit(&BitArray[0],retval)) ++retval;
 			if (retval < BitCount) return(retval);
 
 			/*
@@ -1029,7 +1039,8 @@ class BooleanVectorClass
 		int First_True(void) const {
 			if (LastIndex != -1) Fixup(-1);
 
-			int retval = First_True_Bit(&BitArray[0]);
+			int retval=0;
+            while (retval<BitCount && !Get_Bit(&BitArray[0],retval)) ++retval;
 			if (retval < BitCount) return(retval);
 
 			/*

@@ -48,6 +48,9 @@
 #include "wwstring.h"
 #include "widestring.h"
 
+#ifndef _WIN32
+#include <string>
+#endif
 class INIClass;
 
 /*
@@ -96,6 +99,7 @@ public:
 	// Delete support
 	void	Delete_Value( const char * name);
 	void	Deleta_All_Values( void );
+    void Delete_All_Values() { Deleta_All_Values(); }
 
 	// Read only.
 	static void Set_Read_Only(bool set) {IsLocked = set;}
@@ -110,12 +114,17 @@ public:
 
 private:
 
+	#ifdef _WIN32
 	static void Delete_Registry_Values(HKEY key);
 	static void Save_Registry_Tree(char *path, INIClass *ini);
 	static void Save_Registry_Values(HKEY key, char *path, INIClass *ini);
 
 
 	int	Key;
+#else
+    std::string KeyPath;
+    std::string StorePath;
+#endif
 	bool	IsValid;
 
 	//

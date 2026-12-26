@@ -57,6 +57,10 @@ ParameterClass::Construct (Type type, void *data, const char *name)
 {
 	ParameterClass *new_param = NULL;
 	switch (type) {
+		case TYPE_TRANSITION:
+		case TYPE_SCRIPT:
+		case TYPE_SCRIPTLIST:
+			return nullptr; // These parameter types have no generic constructor.
 		
 		case TYPE_INT:
 			new_param = W3DNEW IntParameterClass (data, name);

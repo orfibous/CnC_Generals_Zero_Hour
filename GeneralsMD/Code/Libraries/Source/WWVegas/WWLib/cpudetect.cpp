@@ -21,8 +21,19 @@
 #include "wwdebug.h"
 #include "thread.h"
 #include "MPU.H"
+#ifdef _MSC_VER
 #pragma warning (disable : 4201)	// Nonstandard extension - nameless struct
+#endif
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include <sys/sysinfo.h>
+#include <sys/utsname.h>
+#include <limits>
+#if defined(__i386__) || defined(__x86_64__)
+#include <cpuid.h>
+#endif
+#endif
 #include "systimer.h"
 
 #ifdef _UNIX
@@ -127,6 +138,14 @@ const char* CPUDetectClass::Get_Processor_Manufacturer_Name()
 
 static unsigned Calculate_Processor_Speed(__int64& ticks_per_second)
 {
+#ifndef _WIN32
+    ticks_per_second = PlatformGetPerfFrequency();
+    // CPUID leaf 0x16 reports nominal MHz; unavailable CPUs safely report zero.
+    unsigned a=0,b=0,c=0,d=0;
+    CPUDetectClass::CPUID(a,b,c,d,0x16);
+    return a & 0xffff;
+#else
+
 	struct {
 		unsigned timer0_h;
 		unsigned timer0_l;
@@ -165,10 +184,18 @@ static unsigned Calculate_Processor_Speed(__int64& ticks_per_second)
 	__int64 t=*(__int64*)&Time.timer1_h-*(__int64*)&Time.timer0_h;
 	ticks_per_second=(__int64)((1000.0/(double)elapsed)*(double)t);	// Ticks per second
 	return unsigned((double)t/(double)(elapsed*1000));
+
+#endif
 }
 
 void CPUDetectClass::Init_Processor_Speed()
 {
+#ifndef _WIN32
+    ProcessorTicksPerSecond = PlatformGetPerfFrequency();
+    InvProcessorTicksPerSecond = 1.0 / static_cast<double>(ProcessorTicksPerSecond);
+    ProcessorSpeed = Calculate_Processor_Speed(ProcessorTicksPerSecond);
+#else
+
 	if (!Has_RDTSC_Instruction()) {
 		ProcessorSpeed=0;
 		return;
@@ -191,10 +218,27 @@ void CPUDetectClass::Init_Processor_Speed()
 	// If no two subsequent samples where close enough, use intermediate
 	ProcessorSpeed=total_speed/6;
 	InvProcessorTicksPerSecond=1.0/double(ProcessorTicksPerSecond);
+
+#endif
 }
 
 void CPUDetectClass::Init_Processor_Manufacturer()
 {
+#ifndef _WIN32
+    unsigned a=0,b=0,c=0,d=0;
+    CPUID(a,b,c,d,0);
+    memcpy(VendorID,&b,4); memcpy(VendorID+4,&d,4); memcpy(VendorID+8,&c,4); VendorID[12]=0;
+    ProcessorManufacturer=MANUFACTURER_UNKNOWN;
+    if (!strcmp(VendorID,"GenuineIntel")) ProcessorManufacturer=MANUFACTURER_INTEL;
+    else if (!strcmp(VendorID,"AuthenticAMD")) ProcessorManufacturer=MANUFACTURER_AMD;
+    else if (!strcmp(VendorID,"CentaurHauls")) ProcessorManufacturer=MANUFACTURER_VIA;
+    else if (!strcmp(VendorID,"UMC UMC UMC")) ProcessorManufacturer=MANUFACTURER_UMC;
+    else if (!strcmp(VendorID,"CyrixInstead")) ProcessorManufacturer=MANUFACTURER_CYRIX;
+    else if (!strcmp(VendorID,"NexGenDriven")) ProcessorManufacturer=MANUFACTURER_NEXTGEN;
+    else if (!strcmp(VendorID,"RiseRiseRise")) ProcessorManufacturer=MANUFACTURER_RISE;
+    else if (!strcmp(VendorID,"GenuineTMx86")) ProcessorManufacturer=MANUFACTURER_TRANSMETA;
+#else
+
 	VendorID[0] = 0;
 	unsigned max_cpuid;
 	CPUID(
@@ -215,6 +259,8 @@ void CPUDetectClass::Init_Processor_Manufacturer()
 	else if (stricmp(VendorID, "CentaurHauls") == 0) ProcessorManufacturer = MANUFACTURER_VIA;
 	else if (stricmp(VendorID, "RiseRiseRise") == 0) ProcessorManufacturer = MANUFACTURER_RISE;
 	else if (stricmp(VendorID, "GenuineTMx86") == 0) ProcessorManufacturer = MANUFACTURER_TRANSMETA;
+
+#endif
 }
 
 void CPUDetectClass::Process_Cache_Info(unsigned value)
@@ -727,6 +773,7 @@ void CPUDetectClass::Init_Processor_Family()
 	Init_Cache();
 
 	switch (ProcessorManufacturer) {
+    default: break;
 	case MANUFACTURER_INTEL:
 		Init_Intel_Processor_Type();
 		break;
@@ -744,6 +791,16 @@ void CPUDetectClass::Init_Processor_Family()
 
 void CPUDetectClass::Init_Processor_String()
 {
+#ifndef _WIN32
+    unsigned words[12]{};
+    unsigned max=0,b=0,c=0,d=0;
+    if (CPUID(max,b,c,d,0x80000000) && max>=0x80000004) {
+        for (unsigned i=0;i<3;++i) CPUID(words[i*4],words[i*4+1],words[i*4+2],words[i*4+3],0x80000002+i);
+        memcpy(ProcessorString,words,sizeof(ProcessorString)-1);
+        ProcessorString[sizeof(ProcessorString)-1]=0;
+    } else snprintf(ProcessorString,sizeof(ProcessorString),"%s",Get_Processor_Manufacturer_Name());
+#else
+
 	if (!Has_CPUID_Instruction()) {
 		ProcessorString[0]='\0';
 	}
@@ -816,10 +873,20 @@ void CPUDetectClass::Init_Processor_String()
 		strncpy(ProcessorString,str.Peek_Buffer(),sizeof(ProcessorString));
 	}
 
+
+#endif
 }
 
 void CPUDetectClass::Init_CPUID_Instruction()
 {
+#ifndef _WIN32
+#if defined(__i386__) || defined(__x86_64__)
+    HasCPUIDInstruction = __get_cpuid_max(0, nullptr) != 0;
+#else
+    HasCPUIDInstruction = false;
+#endif
+#else
+
 	unsigned long cpuid_available=0;
 
    // The pushfd/popfd commands are done using emits
@@ -868,6 +935,8 @@ void CPUDetectClass::Init_CPUID_Instruction()
      __asm__(" pop %ebx");
 #endif
 	HasCPUIDInstruction=!!cpuid_available;
+
+#endif
 }
 
 void CPUDetectClass::Init_Processor_Features()
@@ -899,6 +968,18 @@ void CPUDetectClass::Init_Processor_Features()
 
 void CPUDetectClass::Init_Memory()
 {
+#ifndef _WIN32
+    struct sysinfo info{};
+    if (sysinfo(&info) != 0) return;
+    auto clamp = [](uint64_t n) { return static_cast<unsigned>(n > UINT32_MAX ? UINT32_MAX : n); };
+    TotalPhysicalMemory = clamp(uint64_t(info.totalram)*info.mem_unit);
+    AvailablePhysicalMemory = clamp(uint64_t(info.freeram)*info.mem_unit);
+    TotalPageMemory = clamp(uint64_t(info.totalswap)*info.mem_unit);
+    AvailablePageMemory = clamp(uint64_t(info.freeswap)*info.mem_unit);
+    TotalVirtualMemory = clamp((uint64_t(info.totalram)+info.totalswap)*info.mem_unit);
+    AvailableVirtualMemory = clamp((uint64_t(info.freeram)+info.freeswap)*info.mem_unit);
+#else
+
 #ifdef WIN32
 
 	MEMORYSTATUS mem;
@@ -913,10 +994,17 @@ void CPUDetectClass::Init_Memory()
 #elif defined(_UNIX)
 #warning FIX Init_Memory()
 #endif
+
+#endif
 }
 
 void CPUDetectClass::Init_OS()
 {
+#ifndef _WIN32
+    struct utsname info{};
+    if (uname(&info) == 0) OSVersionExtraInfo = info.release;
+#else
+
 	OSVERSIONINFO os;
 #ifdef WIN32
    os.dwOSVersionInfoSize = sizeof(os);
@@ -930,6 +1018,8 @@ void CPUDetectClass::Init_OS()
 #elif defined(_UNIX)
 #warning FIX Init_OS()
 #endif
+
+#endif
 }
 
 bool CPUDetectClass::CPUID(
@@ -939,6 +1029,15 @@ bool CPUDetectClass::CPUID(
 	unsigned& u_edx_,
 	unsigned cpuid_type)
 {
+#ifndef _WIN32
+    u_eax_=u_ebx_=u_ecx_=u_edx_=0;
+#if defined(__i386__) || defined(__x86_64__)
+    return __get_cpuid(cpuid_type, &u_eax_, &u_ebx_, &u_ecx_, &u_edx_) != 0;
+#else
+    return false;
+#endif
+#else
+
 	if (!Has_CPUID_Instruction()) return false;	// Most processors since 486 have CPUID...
 
 	unsigned u_eax;
@@ -981,12 +1080,18 @@ bool CPUDetectClass::CPUID(
 	u_edx_=u_edx;
 
 	return true;
+
+#endif
 }
 
 #define SYSLOG(n) work.Format n ; CPUDetectClass::ProcessorLog+=work;
 
 void CPUDetectClass::Init_Processor_Log()
 {
+#ifndef _WIN32
+    ProcessorLog.Format("Linux %s; %s; nominal %d MHz", OSVersionExtraInfo.Peek_Buffer(), ProcessorString, ProcessorSpeed);
+#else
+
 	StringClass work(0,true);
 
 	SYSLOG(("Operating System: "));
@@ -1089,6 +1194,8 @@ void CPUDetectClass::Init_Processor_Log()
 	SYSLOG(("\r\n"));
 
 
+
+#endif
 }
 
 // OSCODE OSSUBCODE CPUMANUFACTURER CPUSPEED MEMORY CPUBITS EXTCPUBITS
@@ -1096,6 +1203,10 @@ void CPUDetectClass::Init_Processor_Log()
 
 void CPUDetectClass::Init_Compact_Log()
 {
+#ifndef _WIN32
+    CompactLog.Format("Linux\t%s\t%d", ProcessorString, ProcessorSpeed);
+#else
+
 	StringClass work(0,true);
 
 #ifdef WIN32
@@ -1124,12 +1235,14 @@ void CPUDetectClass::Init_Compact_Log()
 	COMPACTLOG(("%d\t",Get_Total_Physical_Memory()/(1024*1024)+1));
 
 	COMPACTLOG(("%x\t%x\t",Get_Feature_Bits(),Get_Extended_Feature_Bits()));
+
+#endif
 }
 
 static class CPUDetectInitClass
 {
 public:
-	CPUDetectInitClass::CPUDetectInitClass()
+	CPUDetectInitClass()
 	{
 		CPUDetectClass::Init_CPUID_Instruction();
 		// We pretty much need CPUID, but let's not crash if it doesn't exist.
@@ -1261,6 +1374,10 @@ void Get_OS_Info(
 	unsigned OSVersionNumberMinor,
 	unsigned OSVersionBuildNumber)
 {
+#ifndef _WIN32
+    os_info = {}; os_info.Code = "Linux"; os_info.SubCode = ""; os_info.VersionString = "Linux";
+#else
+
 	unsigned build_major=(OSVersionBuildNumber&0xff000000)>>24;
 	unsigned build_minor=(OSVersionBuildNumber&0xff0000)>>16;
 	unsigned build_sub=(OSVersionBuildNumber&0xffff);
@@ -1329,4 +1446,6 @@ void Get_OS_Info(
 			return;
 		}
 	}
+
+#endif
 }

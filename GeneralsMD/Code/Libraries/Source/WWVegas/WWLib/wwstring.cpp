@@ -1,3 +1,9 @@
+#include <vector>
+#ifndef _WIN32
+#include "utf8.h"
+#endif
+#include <locale>
+#include <stdexcept>
 /*
 **	Command & Conquer Generals Zero Hour(tm)
 **	Copyright 2025 Electronic Arts Inc.
@@ -102,9 +108,9 @@ StringClass::Get_String (int length, bool is_temp)
 				//
 				//	Grab this unused buffer for our string
 				//
-				unsigned temp_string=reinterpret_cast<unsigned>(m_TempStrings);
+				uintptr_t temp_string=reinterpret_cast<uintptr_t>(m_TempStrings);
 				temp_string+=MAX_TEMP_BYTES*MAX_TEMP_STRING;
-				temp_string&=~(MAX_TEMP_BYTES*MAX_TEMP_STRING-1);
+				temp_string&=~uintptr_t(MAX_TEMP_BYTES*MAX_TEMP_STRING-1);
 				temp_string+=index*MAX_TEMP_BYTES;
 				temp_string+=sizeof(_HEADER);	// The buffer contains header as well, and it needs to be at the start
 				string=reinterpret_cast<char*>(temp_string);
@@ -197,8 +203,8 @@ StringClass::Free_String (void)
 {
 	if (m_Buffer != m_EmptyString) {
 
-		unsigned buffer_base=reinterpret_cast<unsigned>(m_Buffer-sizeof (StringClass::_HEADER));
-		unsigned temp_base=reinterpret_cast<unsigned>(m_TempStrings+MAX_TEMP_BYTES*MAX_TEMP_STRING);
+		uintptr_t buffer_base=reinterpret_cast<uintptr_t>(m_Buffer-sizeof (StringClass::_HEADER));
+		uintptr_t temp_base=reinterpret_cast<uintptr_t>(m_TempStrings+MAX_TEMP_BYTES*MAX_TEMP_STRING);
 
 		if ((buffer_base>>11)==(temp_base>>11)) {
 			m_Buffer[0] = 0;
@@ -238,8 +244,19 @@ StringClass::Free_String (void)
 //
 ///////////////////////////////////////////////////////////////////
 int _cdecl
-StringClass::Format_Args (const TCHAR *format, const va_list & arg_list )
+StringClass::Format_Args (const TCHAR *format, va_list arg_list )
 {
+#ifndef _WIN32
+    if (!format) { *this=""; return 0; }
+    va_list args; va_copy(args,arg_list);
+    int size=vsnprintf(nullptr,0,format,args); va_end(args);
+    if (size<0) { *this=""; return size; }
+    std::vector<char> text(static_cast<size_t>(size)+1);
+    va_copy(args,arg_list);
+    int result=vsnprintf(text.data(),text.size(),format,args); va_end(args);
+    *this=text.data(); return result;
+#else
+
 	//
 	// Make a guess at the maximum length of the resulting string
 	//
@@ -261,6 +278,8 @@ StringClass::Format_Args (const TCHAR *format, const va_list & arg_list )
 	(*this) = temp_buffer;
 
 	return retval;
+
+#endif
 }
 
 
@@ -272,6 +291,11 @@ StringClass::Format_Args (const TCHAR *format, const va_list & arg_list )
 int _cdecl
 StringClass::Format (const TCHAR *format, ...)
 {
+#ifndef _WIN32
+    va_list args; va_start(args,format);
+    int result=Format_Args(format,args); va_end(args); return result;
+#else
+
 	va_list arg_list;
 	va_start (arg_list, format);
 
@@ -297,6 +321,8 @@ StringClass::Format (const TCHAR *format, ...)
 
 	va_end (arg_list);
 	return retval;
+
+#endif
 }
 
 
@@ -318,6 +344,12 @@ StringClass::Release_Resources (void)
 ///////////////////////////////////////////////////////////////////
 bool StringClass::Copy_Wide (const WCHAR *source)
 {
+#ifndef _WIN32
+    if (!source) return false;
+    try { *this=WWLibUTF8::From_Wide(source).c_str(); return true; }
+    catch (const std::range_error &) { return false; }
+#else
+
 	if (source != NULL) {
 
 		int  length;
@@ -339,4 +371,6 @@ bool StringClass::Copy_Wide (const WCHAR *source)
 
 	// Failure.
 	return (false);
+
+#endif
 }

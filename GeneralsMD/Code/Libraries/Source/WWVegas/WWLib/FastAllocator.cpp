@@ -17,18 +17,29 @@
 */
 
 #include "FastAllocator.h"
-#include <new.h>
+#include <new>
 
 static FastAllocatorGeneral* generalAllocator; //This general allocator will do all allocations for us.
 
 FastAllocatorGeneral* FastAllocatorGeneral::Get_Allocator()
 {
+#ifndef _WIN32
+    static FastAllocatorGeneral *const allocator=[] {
+        void *storage=::malloc(sizeof(FastAllocatorGeneral));
+        if (!storage) throw std::bad_alloc();
+        return new (storage) FastAllocatorGeneral();
+    }();
+    return allocator;
+#else
+
 	if (!generalAllocator) {
 		generalAllocator=reinterpret_cast<FastAllocatorGeneral*>(::malloc(sizeof(FastAllocatorGeneral)));
 
 		new (generalAllocator) FastAllocatorGeneral();
 	}
 	return generalAllocator;
+
+#endif
 }
 
 FastAllocatorGeneral::FastAllocatorGeneral() : MemoryLeakLogEnabled(false), AllocatedWithMalloc(0), AllocatedWithMallocCount(0), ActualMemoryUsage(0)

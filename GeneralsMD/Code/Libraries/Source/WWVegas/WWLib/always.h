@@ -41,9 +41,21 @@
 #define ALWAYS_H
 
 #include <assert.h>
+#if !defined(_WIN32)
+#include <cstddef>
+#include <new>
+#include "Platform/PlatformCompat.h"
+inline uint32_t _lrotl(uint32_t value, int shift) {
+    unsigned n = static_cast<unsigned>(shift) & 31;
+    return (value << n) | (value >> ((32 - n) & 31));
+}
+inline uint32_t _lrotr(uint32_t value, int shift) { return _lrotl(value, -shift); }
+#endif
 
 // Disable warning about exception handling not being enabled. It's used as part of STL - in a part of STL we don't use.
+#ifdef _MSC_VER
 #pragma warning(disable : 4530)
+#endif
 
 /*
 ** Define for debug memory allocation to include __FILE__ and __LINE__ for every memory allocation.
@@ -73,7 +85,12 @@
 
 #if 1 // (gth) killing the Generals Memory Manager!
 
-#ifndef _OPERATOR_NEW_DEFINED_
+#if !defined(_WIN32)
+extern void *operator new(size_t, const char *, int);
+extern void operator delete(void *, const char *, int) noexcept;
+extern void *operator new[](size_t, const char *, int);
+extern void operator delete[](void *, const char *, int) noexcept;
+#elif !defined(_OPERATOR_NEW_DEFINED_)
 
 	#define _OPERATOR_NEW_DEFINED_
 
@@ -133,9 +150,9 @@ private: \
 protected: \
 	virtual int glueEnforcer() const { return sizeof(this); } \
 public: \
-	inline void* operator new(size_t s) { return allocateFromW3DMemPool(getClassMemoryPool(), s); } \
+	inline void* operator new(size_t s) { return allocateFromW3DMemPool(getClassMemoryPool(), static_cast<int>(s)); } \
 	inline void operator delete(void *p) { freeFromW3DMemPool(getClassMemoryPool(), p); } \
-	inline void* operator new(size_t s, const char* msg, int unused) { return allocateFromW3DMemPool(getClassMemoryPool(), s, msg, unused); } \
+	inline void* operator new(size_t s, const char* msg, int unused) { return allocateFromW3DMemPool(getClassMemoryPool(), static_cast<int>(s), msg, unused); } \
 	inline void operator delete(void *p, const char* msg, int unused) { freeFromW3DMemPool(getClassMemoryPool(), p); } \
 
 // ----------------------------------------------------------------------------

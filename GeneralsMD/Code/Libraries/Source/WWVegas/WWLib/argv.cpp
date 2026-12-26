@@ -146,7 +146,7 @@ const char *ArgvClass::Find_Again(const char *arg)
  * INPUT:                                                                                      * 
  *			LPSTR lpCmdLine - A string of white space seperated strings.  Quotes force spaces to  *
  *                         be ignored.                                                         * 
- *			char *fileprefix - A prefix on an arguement telling system to load postfix file name  *
+ *			const char *fileprefix - A prefix on an arguement telling system to load postfix file name  *
  *                          as command line params.                                            * 
  *                                                                                             * 
  * OUTPUT:                                                                                     * 
@@ -159,7 +159,7 @@ const char *ArgvClass::Find_Again(const char *arg)
  *   06/17/1999 SKB : Created.                                                                 * 
  *   07/15/2001 SKB : Put file arguements in the correct order they were included.             * 
  *=============================================================================================*/
-int ArgvClass::Init(char *lpCmdLine, char *fileprefix)
+int ArgvClass::Init(char *lpCmdLine, const char *fileprefix)
 {
 	// Get pointer to command line.
    char	*ptr = lpCmdLine; 

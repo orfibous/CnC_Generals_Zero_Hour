@@ -66,8 +66,8 @@ class PointerRemapClass
 		void		Register_Pointer (void *old_pointer, void *new_pointer);
 
 #ifdef WWDEBUG
-		void		Request_Pointer_Remap (void **pointer_to_convert,const char * file,int line);
-		void		Request_Ref_Counted_Pointer_Remap (RefCountClass **pointer_to_convert,const char * file, int line);
+		void		Request_Pointer_Remap (void **pointer_to_convert,const char * file = nullptr,int line = 0);
+		void		Request_Ref_Counted_Pointer_Remap (RefCountClass **pointer_to_convert,const char * file = nullptr, int line = 0);
 #else
 		void		Request_Pointer_Remap (void **pointer_to_convert);
 		void		Request_Ref_Counted_Pointer_Remap (RefCountClass **pointer_to_convert);

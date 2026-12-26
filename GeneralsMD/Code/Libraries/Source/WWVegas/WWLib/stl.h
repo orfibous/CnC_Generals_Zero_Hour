@@ -46,13 +46,17 @@
 */
 
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning(push,3)
+#endif
 #endif
 
 #include <map>
 
 #if (_MSC_VER >= 1200)
+#ifdef _MSC_VER
 #pragma warning(pop)
+#endif
 #endif
 
 

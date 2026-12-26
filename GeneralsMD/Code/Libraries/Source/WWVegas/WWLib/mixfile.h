@@ -101,10 +101,12 @@ private:
 		bool operator== (const FileInfoStruct &src)	{ return false; }
 		bool operator!= (const FileInfoStruct &src)	{ return true; }
 
-		unsigned long CRC;				// CRC code for embedded file.
-		unsigned long Offset;			// Offset from start of data section.
-		unsigned long Size;				// Size of data subfile.
+		uint32_t CRC;				// CRC code for embedded file.
+		uint32_t Offset;			// Offset from start of data section.
+		uint32_t Size;				// Size of data subfile.
 	};
+
+	static_assert(sizeof(FileInfoStruct)==12, "MIX record wire layout");
 
 	struct AddInfoStruct {
 		bool operator== (const AddInfoStruct &src)	{ return false; }
@@ -148,9 +150,9 @@ private:
 		bool operator== (const FileInfoStruct &src)	{ return false; }
 		bool operator!= (const FileInfoStruct &src)	{ return true; }
 
-		unsigned long	CRC;				// CRC code for embedded file.
-		unsigned long	Offset;			// Offset from start of data section.
-		unsigned long	Size;				// Size of data subfile.
+		uint32_t	CRC;				// CRC code for embedded file.
+		uint32_t	Offset;			// Offset from start of data section.
+		uint32_t	Size;				// Size of data subfile.
 		StringClass		Filename;
 	};
 

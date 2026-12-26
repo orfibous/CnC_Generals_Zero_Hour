@@ -46,10 +46,12 @@
 #define PERSISTFACTORY_H
 
 #include "always.h"
+#include <cstdint>
 #include "bittype.h"
 #include "chunkio.h"
 #include "wwdebug.h"
 #include "saveload.h"
+#include "persist.h"
 
 class PersistClass;
 
@@ -110,11 +112,17 @@ template<class T, int CHUNKID> PersistClass *
 SimplePersistFactoryClass<T,CHUNKID>::Load(ChunkLoadClass & cload) const 
 {
 	T * new_obj = W3DNEW T;
-	T * old_obj = NULL;
+	uint64_t old_token = 0;
 
 	cload.Open_Chunk();
 	WWASSERT(cload.Cur_Chunk_ID() == SIMPLEFACTORY_CHUNKID_OBJPOINTER);
-	cload.Read(&old_obj,sizeof(T *));
+	if (cload.Cur_Chunk_Length() == sizeof(uint32)) {
+		uint32 legacy_token = 0;
+		cload.Read(&legacy_token, sizeof(legacy_token));
+		old_token = legacy_token;
+	} else {
+		cload.Read(&old_token, sizeof(old_token));
+	}
 	cload.Close_Chunk();
 
 	cload.Open_Chunk();
@@ -122,7 +130,7 @@ SimplePersistFactoryClass<T,CHUNKID>::Load(ChunkLoadClass & cload) const
 	new_obj->Load(cload);
 	cload.Close_Chunk();
 
-	SaveLoadSystemClass::Register_Pointer(old_obj,new_obj);
+	SaveLoadSystemClass::Register_Pointer(reinterpret_cast<void *>(static_cast<uintptr_t>(old_token)),new_obj);
 	return new_obj;
 }
 
@@ -130,9 +138,10 @@ SimplePersistFactoryClass<T,CHUNKID>::Load(ChunkLoadClass & cload) const
 template<class T, int CHUNKID> void
 SimplePersistFactoryClass<T,CHUNKID>::Save(ChunkSaveClass & csave,PersistClass * obj) const 
 {
-	uint32 objptr = (uint32)obj;
+	// Pointer tokens are opaque addresses, distinct from 32-bit chunk IDs.
+	uint64_t objptr = reinterpret_cast<uintptr_t>(obj);
 	csave.Begin_Chunk(SIMPLEFACTORY_CHUNKID_OBJPOINTER);
-	csave.Write(&objptr,sizeof(uint32));
+	csave.Write(&objptr,sizeof(objptr));
 	csave.End_Chunk();
 
 	csave.Begin_Chunk(SIMPLEFACTORY_CHUNKID_OBJDATA);

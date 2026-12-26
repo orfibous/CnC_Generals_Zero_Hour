@@ -34,6 +34,12 @@
  * Functions:                                                                                  * 
  * - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - - */
 
+#ifndef _WIN32
+#include <filesystem>
+#include "linuxfile.h"
+#include <algorithm>
+#include <unistd.h>
+#endif
 #include "mixfile.h"
 #include "wwdebug.h"
 #include "ffactory.h"
@@ -49,23 +55,24 @@
 typedef struct
 {
 	char	signature[4];
-	long	header_offset;
-	long	names_offset;
+	int32_t	header_offset;
+	int32_t	names_offset;
 
 } MIXFILE_HEADER;
 
 typedef struct
 {
-	long	file_count;
+	int32_t	file_count;
 
 } MIXFILE_DATA_HEADER;
+static_assert(sizeof(MIXFILE_HEADER)==12 && sizeof(MIXFILE_DATA_HEADER)==4, "MIX wire headers");
 
 struct FileOffsetStruct {
 		bool operator== (const FileOffsetStruct &src)	{ return false; }
 		bool operator!= (const FileOffsetStruct &src)	{ return true; }
 
 		StringClass	Filename;
-		unsigned long Offset;
+		uint32_t Offset;
 };
 
 /*
@@ -132,7 +139,7 @@ MixFileFactoryClass::MixFileFactoryClass( const char * mix_filename, FileFactory
 		if ( IsValid ) {
 			BaseOffset	= 0;
 			NamesOffset	= header.names_offset;
-			WWDEBUG_SAY(( "MixFileFactory( %s ) loaded successfully  %d files\n", MixFilename, FileInfo.Length() ));
+			WWDEBUG_SAY(( "MixFileFactory( %s ) loaded successfully  %d files\n", MixFilename.Peek_Buffer(), FileInfo.Length() ));
 		} else {
 			FileInfo.Resize(0);
 		}	
@@ -223,7 +230,7 @@ FileClass * MixFileFactoryClass::Get_File( char const *filename )
 	RawFileClass *file = NULL;
 
 	//	Create the key block that will be used to binary search for the file.
-	unsigned long crc = CRC_Stringi( filename );
+	uint32_t crc = CRC_Stringi( filename );
 
 	//	Binary search for the file in this mixfile. If it is found, then create the file
 	FileInfoStruct * info = NULL;
@@ -318,11 +325,18 @@ MixFileFactoryClass::Flush_Changes (void)
 	//
 	//	Get the path of the mix file
 	//
+	#ifdef _WIN32
 	char drive[_MAX_DRIVE] = { 0 };
 	char dir[_MAX_DIR] = { 0 };
 	::_splitpath (MixFilename, drive, dir, NULL, NULL);
 	StringClass path	= drive;
 	path					+= dir;
+#else
+    std::string mix_path=WWLibLinuxFile::Resolved_Path(MixFilename);
+    std::replace(mix_path.begin(),mix_path.end(),'\\','/');
+    auto parent_path=std::filesystem::path(mix_path).parent_path();
+    StringClass path=(parent_path.empty() ? "./" : parent_path.string()+"/").c_str();
+#endif
 
 	//
 	//	Try to find a temp filename
@@ -361,7 +375,7 @@ MixFileFactoryClass::Flush_Changes (void)
 		//
 		//	Add the new files that are pending
 		//
-		for (index = 0; index < PendingAddFileList.Count (); index ++) {
+		for (int index = 0; index < PendingAddFileList.Count (); index ++) {
 			new_mix_file.Add_File (PendingAddFileList[index].FullPath, PendingAddFileList[index].Filename);
 		}
 	}
@@ -369,8 +383,12 @@ MixFileFactoryClass::Flush_Changes (void)
 	//
 	//	Delete the old mix file and rename the new one
 	//
+	#ifdef _WIN32
 	::DeleteFile (MixFilename);
 	::MoveFile (full_path, MixFilename);
+#else
+        if (full_path.Get_Length()==0 || std::rename(WWLibLinuxFile::Resolved_Path(full_path).c_str(), WWLibLinuxFile::Resolved_Path(MixFilename).c_str())!=0) return;
+#endif
 
 	//
 	//	Reset the lists
@@ -387,6 +405,13 @@ MixFileFactoryClass::Flush_Changes (void)
 bool
 MixFileFactoryClass::Get_Temp_Filename (const char *path, StringClass &full_path)
 {
+#ifndef _WIN32
+    std::string name=std::string(path)+"_tmpmixXXXXXX";
+    std::replace(name.begin(),name.end(),'\\','/');
+    int fd=mkstemp(name.data()); if (fd<0) return false;
+    close(fd); full_path=name.c_str(); return true;
+#else
+
 	bool retval = false;
 
 	StringClass temp_path	= path;
@@ -404,6 +429,8 @@ MixFileFactoryClass::Get_Temp_Filename (const char *path, StringClass &full_path
 	}
 
 	return retval;
+
+#endif
 }
 
 
@@ -454,7 +481,7 @@ bool	MixFileFactoryClass::Build_Ordered_Filename_List (DynamicVectorClass<String
 	// add names to output parameter
 	list.Clear();
 	list.Resize( name_list.Count());
-	for (i = 0; i < local_file_info.Count(); ++i) {
+	for (int i = 0; i < local_file_info.Count(); ++i) {
 		list.Add(local_file_info[i].Filename);
 	}
 
@@ -474,11 +501,11 @@ MixFileCreator::MixFileCreator( const char * filename )
 	if ( MixFile != NULL ) {
 		MixFile->Open( FileClass::WRITE );
 		MixFile->Write( "MIX1", 4 );
-		long	header_offset = 0;
+		int32_t	header_offset = 0;
 		MixFile->Write( &header_offset, sizeof( header_offset ) );
-		long	names_offset = 0;
+		int32_t	names_offset = 0;
 		MixFile->Write( &names_offset, sizeof( names_offset ) );
-		long	unused = 0;
+		int32_t	unused = 0;
 		MixFile->Write( &unused, sizeof( unused ) );
 	}
 }
@@ -655,6 +682,17 @@ void	MixFileCreator::Add_File( const char * filename, FileClass *file )
 */
 void	Add_Files( const char * dir, MixFileCreator & mix )
 {
+#ifndef _WIN32
+    namespace fs=std::filesystem;
+    std::string relative=dir ? dir:""; std::replace(relative.begin(),relative.end(),'\\','/');
+    std::error_code ec;
+    for (fs::directory_iterator it(fs::path("data/makemix")/relative,ec),end; !ec&&it!=end;it.increment(ec)) {
+        auto name=(fs::path(relative)/it->path().filename()).generic_string();
+        if (it->is_directory(ec)) Add_Files((name+"/").c_str(),mix);
+        else if (it->is_regular_file(ec)) mix.Add_File(("makemix/"+name).c_str(),name.c_str());
+    }
+#else
+
 	BOOL bcontinue = TRUE;
 	HANDLE hfile_find;
 	WIN32_FIND_DATA find_info = {0};
@@ -680,6 +718,8 @@ void	Add_Files( const char * dir, MixFileCreator & mix )
 //			WWDEBUG_SAY(( "Adding file from %s %s\n", source, name ));
 		}
 	}
+
+#endif
 }
 
 void	Setup_Mix_File( void )

@@ -43,6 +43,10 @@
 // Include files
 //
 #include "always.h"
+#ifndef _WIN32
+#include <atomic>
+#include <cstddef>
+#endif
 #include "wwdebug.h"
 #include "mutex.h"
 #include <malloc.h>
@@ -235,6 +239,9 @@ protected:
 		};
 
 		Chunk* next;
+		#ifndef _WIN32
+        alignas(std::max_align_t)
+#endif
 		char mem[size];
 	};
 	Chunk* chunks;
@@ -317,6 +324,10 @@ WWINLINE FastFixedAllocator::~FastFixedAllocator()
 WWINLINE void FastFixedAllocator::Init(unsigned int n)
 {
    esize = (n<sizeof(Link*) ? sizeof(Link*) : n);
+#ifndef _WIN32
+    const unsigned alignment=alignof(std::max_align_t);
+    esize=(esize+alignment-1)&~(alignment-1);
+#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -379,9 +390,15 @@ protected:
 	FastCriticalSectionClass CriticalSections[MAX_ALLOC_SIZE/ALLOC_STEP];
 	bool MemoryLeakLogEnabled;
 
+#ifndef _WIN32
+    std::atomic<unsigned> AllocatedWithMalloc;
+    std::atomic<unsigned> AllocatedWithMallocCount;
+    std::atomic<unsigned> ActualMemoryUsage;
+#else
 	unsigned AllocatedWithMalloc;
 	unsigned AllocatedWithMallocCount;
 	unsigned ActualMemoryUsage;
+#endif
 };
 ///////////////////////////////////////////////////////////////////////////////
 
@@ -423,6 +440,31 @@ WWINLINE unsigned FastAllocatorGeneral::Get_Total_Allocation_Count()
 
 WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 {
+#ifndef _WIN32
+    constexpr unsigned header_size=sizeof(std::max_align_t);
+    if (n>UINT32_MAX-header_size-sizeof(unsigned)) throw std::bad_alloc();
+    unsigned total=n+header_size;
+#ifdef MEMORY_OVERWRITE_TEST
+    total+=sizeof(unsigned);
+#endif
+    void *base;
+    if (total<MAX_ALLOC_SIZE) {
+        unsigned index=total/ALLOC_STEP;
+        FastCriticalSectionClass::LockClass lock(CriticalSections[index]);
+        base=allocators[index].Alloc();
+    } else {
+        base=::malloc(total);
+        if (!base) throw std::bad_alloc();
+        AllocatedWithMalloc+=total; ++AllocatedWithMallocCount;
+    }
+    ActualMemoryUsage+=total;
+    *static_cast<unsigned *>(base)=total;
+#ifdef MEMORY_OVERWRITE_TEST
+    *reinterpret_cast<unsigned *>(static_cast<char *>(base)+total-sizeof(unsigned))=0xabbac0de;
+#endif
+    return static_cast<char *>(base)+header_size;
+#else
+
    void* pMemory;
 	static int re_entrancy=0;
 	re_entrancy++;
@@ -459,6 +501,8 @@ WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 	re_entrancy--;
    *((unsigned int*)pMemory) = n;     //Write modified (augmented by 4) count into first four bytes.
    return ((unsigned int*)pMemory)+1; //return ptr to bytes after it back to user.
+
+#endif
 }
 
 // ----------------------------------------------------------------------------
@@ -469,6 +513,23 @@ WWINLINE void* FastAllocatorGeneral::Alloc(unsigned int n)
 
 WWINLINE void FastAllocatorGeneral::Free(void* pAlloc)
 {
+#ifndef _WIN32
+    if (!pAlloc) return;
+    void *base=static_cast<char *>(pAlloc)-sizeof(std::max_align_t);
+    unsigned total=*static_cast<unsigned *>(base);
+#ifdef MEMORY_OVERWRITE_TEST
+    WWASSERT(*reinterpret_cast<unsigned *>(static_cast<char *>(base)+total-sizeof(unsigned))==0xabbac0de);
+#endif
+    ActualMemoryUsage-=total;
+    if (total<MAX_ALLOC_SIZE) {
+        unsigned index=total/ALLOC_STEP;
+        FastCriticalSectionClass::LockClass lock(CriticalSections[index]);
+        allocators[index].Free(base);
+    } else {
+        --AllocatedWithMallocCount; AllocatedWithMalloc-=total; ::free(base);
+    }
+#else
+
    if (pAlloc) {
       unsigned int* n = ((unsigned int*)pAlloc)-1; //Subtract four bytes and the count is stored there.
 
@@ -490,6 +551,8 @@ WWINLINE void FastAllocatorGeneral::Free(void* pAlloc)
          ::free(n);
 		}
    }
+
+#endif
 }
 
 //ANSI C requires:
@@ -498,6 +561,19 @@ WWINLINE void FastAllocatorGeneral::Free(void* pAlloc)
 //  (3) if the realloc() fails, the object pointed to by pblock is left unchanged.
 //
 WWINLINE void* FastAllocatorGeneral::Realloc(void* pAlloc, unsigned int n){
+#ifndef _WIN32
+    if (!n) { Free(pAlloc); return nullptr; }
+    void *result=Alloc(n);
+    if (pAlloc) {
+        unsigned old_size=*reinterpret_cast<unsigned *>(static_cast<char *>(pAlloc)-sizeof(std::max_align_t))-sizeof(std::max_align_t);
+#ifdef MEMORY_OVERWRITE_TEST
+        old_size-=sizeof(unsigned);
+#endif
+        ::memcpy(result,pAlloc,n<old_size ? n:old_size); Free(pAlloc);
+    }
+    return result;
+#else
+
    if(n){
       void* const pNewAlloc = Alloc(n);      //Allocate the new memory. This never fails.
       if(pAlloc){
@@ -509,6 +585,8 @@ WWINLINE void* FastAllocatorGeneral::Realloc(void* pAlloc, unsigned int n){
    }
    Free(pAlloc);
    return NULL;
+
+#endif
 }
 
 

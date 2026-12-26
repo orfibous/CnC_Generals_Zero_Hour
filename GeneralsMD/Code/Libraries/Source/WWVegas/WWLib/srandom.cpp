@@ -20,23 +20,18 @@
 // SecureRandomClass - Generate random values
 //
 
+#ifdef _MSC_VER
 #pragma warning(disable : 4514)	// unreferenced inline function removed....
+#endif
 
 #include "srandom.h"
 #include <stdlib.h>
 #include <stdio.h>
-#ifdef _UNIX
-#include "osdep.h"
-#include <linux/kernel.h>
-#include <linux/sys.h>
-
-extern "C" {
-	int sysinfo(struct sysinfo *info);
-}
-
-#else
-
 #include "win.h"
+#ifndef _WIN32
+#include <unistd.h>
+#include <sys/sysinfo.h>
+#else
 #include <process.h>
 #endif
 #include <time.h>
@@ -159,7 +154,7 @@ void SecureRandomClass::Generate_Seed(void)
 	}
 	else
 		assert(0);
-#elif defined(_UNIX)
+#elif !defined(_WIN32)
 	// UNIX without /dev/random (or it's too slow)
 
 	int_seeds[0]^=getuid();

@@ -44,6 +44,10 @@
 
 #include "always.h"
 #include <math.h>
+#include <cmath>
+#include <cstdint>
+#include <cstring>
+#include <limits>
 #include <float.h>
 #include <assert.h>
 #include <float.h>
@@ -110,31 +114,22 @@ static void			Init(void);
 static void			Shutdown(void);
 
 // These are meant to be a collection of small math utility functions to be optimized at some point.
-static WWINLINE float Fabs(float val)
-{
-	int value=*(int*)&val;
-	value&=0x7fffffff;
-	return *(float*)&value;
-}
+static WWINLINE float Fabs(float val) { return std::fabs(val); }
 
 static WWINLINE int Float_To_Int_Chop(const float& f);
 static WWINLINE int Float_To_Int_Floor(const float& f);
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-static WWINLINE float Cos(float val);
-static WWINLINE float Sin(float val);
-static WWINLINE float Sqrt(float val);
-static float __fastcall Inv_Sqrt(float a);	// Some 30% faster inverse square root than regular C++ compiled, from Intel's math library
-static WWINLINE long	 Float_To_Long(float f);
-#else
 static float Cos(float val);
 static float Sin(float val);
 static float Sqrt(float val);
 static float Inv_Sqrt(float a);
-static long	Float_To_Long(float f);
-#endif
+static int32_t	Float_To_Long(float f);
 
 
+static WWINLINE int Fast_To_Int_Truncate(float val) { return Float_To_Int_Chop(val); }
+static WWINLINE int Fast_To_Int_Floor(float val) { return Float_To_Int_Floor(val); }
+static WWINLINE int Fast_To_Int_Ceil(float val) { return Float_To_Int_Chop(std::ceil(val)); }
+static WWINLINE float Fast_Inv_Sqrt(float val) { return Inv_Sqrt(val); }
 static WWINLINE float Fast_Sin(float val);
 static WWINLINE float Fast_Inv_Sin(float val);
 static WWINLINE float Fast_Cos(float val);
@@ -164,12 +159,12 @@ static double		Wrap(double val, double min = 0.0f, double max = 1.0f);
 static float		Min(float a, float b);
 static float		Max(float a, float b);
 
-static int			Float_As_Int(const float f) { return *((int*)&f); }
+static int			Float_As_Int(const float f) { int bits; std::memcpy(&bits, &f, sizeof(bits)); return bits; }
 
 static float		Lerp(float a, float b, float lerp );
 static double		Lerp(double a, double b, float lerp );
 
-static long			Float_To_Long(double f);
+static int32_t			Float_To_Long(double f);
 
 static unsigned char Unit_Float_To_Byte(float f) { return (unsigned char)(f*255.0f); }
 static float			Byte_To_Unit_Float(unsigned char byte) { return ((float)byte) / 255.0f; }
@@ -192,12 +187,12 @@ WWINLINE float WWMath::Sign(float val)
 
 WWINLINE bool WWMath::Fast_Is_Float_Positive(const float & val)
 {
-	return !((*(int *)(&val)) & 0x80000000);
+	return !std::signbit(val);
 }
 
 WWINLINE bool WWMath::Is_Power_Of_2(const unsigned int val)
 {
-	return !((val)&val-1);
+	return val != 0 && (val & (val - 1)) == 0;
 }
 
 WWINLINE float WWMath::Random_Float(float min,float max) 
@@ -278,108 +273,47 @@ WWINLINE double WWMath::Lerp(double a, double b, float lerp )
 }
 
 
-WWINLINE bool WWMath::Is_Valid_Float(float x)
-{
-	unsigned long * plong = (unsigned long *)(&x);
-	unsigned long exponent = ((*plong) & 0x7F800000) >> (32-9);
+WWINLINE bool WWMath::Is_Valid_Float(float x) { return std::isfinite(x); }
 
-	// if exponent is 0xFF, this is a NAN 
-	if (exponent == 0xFF) {
-		return false;
-	}
-	return true;
-}
-
-WWINLINE bool WWMath::Is_Valid_Double(double x)
-{
-	unsigned long * plong = (unsigned long *)(&x) + 1;
-	unsigned long exponent = ((*plong) & 0x7FF00000) >> (32-12);
-
-	// if exponent is 0x7FF, this is a NAN 
-	if (exponent == 0x7FF) {
-		return false;
-	}
-	return true;
-}
+WWINLINE bool WWMath::Is_Valid_Double(double x) { return std::isfinite(x); }
 
 // ----------------------------------------------------------------------------
 // Float to long
 // ----------------------------------------------------------------------------
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-WWINLINE long WWMath::Float_To_Long(float f)
+WWINLINE int32_t WWMath::Float_To_Long(float f)
 {
-	long i;
-
-	__asm {
-		fld [f]
-		fistp [i]
-	}
-
-	return i;
+	// x87 FISTP used the current rounding mode, normally nearest-even.
+	double rounded = std::nearbyint(static_cast<double>(f));
+	if (!(rounded >= -2147483648.0 && rounded < 2147483648.0)) return INT32_MIN;
+	return static_cast<int32_t>(rounded);
 }
-#else 
-WWINLINE long WWMath::Float_To_Long(float f)
-{
-	return (long) f;
-}
-#endif
 
-WWINLINE long WWMath::Float_To_Long(double f)	
+WWINLINE int32_t WWMath::Float_To_Long(double f)
 {
-#if defined(_MSC_VER) && defined(_M_IX86)
-	long retval;
-	__asm fld	qword ptr [f]
-	__asm fistp dword ptr [retval]
-	return retval;
-#else 
-	return (long) f;
-#endif
+	// x87 FISTP used the current rounding mode, normally nearest-even.
+	double rounded = std::nearbyint(static_cast<double>(f));
+	if (!(rounded >= -2147483648.0 && rounded < 2147483648.0)) return INT32_MIN;
+	return static_cast<int32_t>(rounded);
 }
 
 // ----------------------------------------------------------------------------
 // Cos
 // ----------------------------------------------------------------------------
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-WWINLINE float WWMath::Cos(float val)
-{
-	float retval;
-	__asm {
-		fld [val]
-		fcos
-		fstp [retval]
-	}
-	return retval;
-}
-#else
 WWINLINE float WWMath::Cos(float val)
 {
 	return cosf(val);
 }
-#endif
 
 // ----------------------------------------------------------------------------
 // Sin
 // ----------------------------------------------------------------------------
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-WWINLINE float WWMath::Sin(float val)
-{
-	float retval;
-	__asm {
-		fld [val]
-		fsin
-		fstp [retval]
-	}
-	return retval;
-}
-#else
 WWINLINE float WWMath::Sin(float val)
 {
 	return sinf(val);
 }
-#endif
 
 // ----------------------------------------------------------------------------
 // Fast, table based sin
@@ -553,106 +487,31 @@ WWINLINE float WWMath::Asin(float val)
 // Sqrt
 // ----------------------------------------------------------------------------
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-WWINLINE float WWMath::Sqrt(float val)
-{
-	float retval;
-	__asm {
-		fld [val]
-		fsqrt
-		fstp [retval]
-	}
-	return retval;
-}
-#else
 WWINLINE float WWMath::Sqrt(float val)
 {
 	return (float)sqrt(val);
 }
-#endif
 
 WWINLINE int WWMath::Float_To_Int_Chop(const float& f)
 {
-    int a	= *reinterpret_cast<const int*>(&f);				// take bit pattern of float into a register
-    int sign	= (a>>31);												// sign = 0xFFFFFFFF if original value is negative, 0 if positive
-    int mantissa	= (a&((1<<23)-1))|(1<<23);						// extract mantissa and add the hidden bit
-    int exponent	= ((a&0x7fffffff)>>23)-127;					// extract the exponent
-    int r	= ((unsigned int)(mantissa)<<8)>>(31-exponent);	// ((1<<exponent)*mantissa)>>24 -- (we know that mantissa > (1<<24))
-    return ((r ^ (sign)) - sign ) &~ (exponent>>31);			// add original sign. If exponent was negative, make return value 0.
+	// Match x87 indefinite integer on non-finite/out-of-range input.
+	if (!(f >= -2147483648.0f && f < 2147483648.0f)) return INT32_MIN;
+	return static_cast<int>(f);
 }
 
-WWINLINE int WWMath::Float_To_Int_Floor (const float& f)
+WWINLINE int WWMath::Float_To_Int_Floor(const float& f)
 {
-	int a			= *reinterpret_cast<const int*>(&f);			// take bit pattern of float into a register
-	int sign		= (a>>31);												// sign = 0xFFFFFFFF if original value is negative, 0 if positive
-	a&=0x7fffffff;															// we don't need the sign any more
-
-	int exponent	= (a>>23)-127;										// extract the exponent
-	int expsign	= ~(exponent>>31);									// 0xFFFFFFFF if exponent is positive, 0 otherwise
-	int imask		= ( (1<<(31-(exponent))))-1;					// mask for true integer values
-	int mantissa	= (a&((1<<23)-1));								// extract mantissa (without the hidden bit)
-	int r			= ((unsigned int)(mantissa|(1<<23))<<8)>>(31-exponent);	// ((1<<exponent)*(mantissa|hidden bit))>>24 -- (we know that mantissa > (1<<24))
-
-	r = ((r & expsign) ^ (sign)) + ((!((mantissa<<8)&imask)&(expsign^((a-1)>>31)))&sign);	// if (fabs(value)<1.0) value = 0; copy sign; if (value < 0 && value==(int)(value)) value++;
-	return r;
+	return Float_To_Int_Chop(std::floor(f));
 }
 
 // ----------------------------------------------------------------------------
 // Inverse square root
 // ----------------------------------------------------------------------------
 
-#if defined(_MSC_VER) && defined(_M_IX86)
-WWINLINE __declspec(naked) float __fastcall WWMath::Inv_Sqrt(float a)
-{
-	__asm {
-		mov		eax, 0be6eb508h
-		mov		DWORD PTR [esp-12],03fc00000h ;  1.5 on the stack
-		sub		eax, DWORD PTR [esp+4]; a
-		sub		DWORD PTR [esp+4], 800000h ; a/2 a=Y0
-		shr		eax, 1     ; firs approx in eax=R0
-		mov		DWORD PTR [esp-8], eax
-
-		fld		DWORD PTR [esp-8] ;r
-		fmul	st, st            ;r*r
-		fld		DWORD PTR [esp-8] ;r
-		fxch	st(1)
-		fmul	DWORD PTR [esp+4];a ;r*r*y0
-		fld		DWORD PTR [esp-12];load 1.5
-		fld		st(0)
-		fsub	st,st(2)			   ;r1 = 1.5 - y1
-		;x1 = st(3)
-		;y1 = st(2)
-		;1.5 = st(1)
-		;r1 = st(0)
-
-		fld		st(1)
-		fxch	st(1)
-		fmul	st(3),st			; y2=y1*r1*...
-		fmul	st(3),st			; y2=y1*r1*r1
-		fmulp	st(4),st            ; x2=x1*r1
-		fsub	st,st(2)               ; r2=1.5-y2
-		;x2=st(3)
-		;y2=st(2)
-		;1.5=st(1)
-		;r2 = st(0)
-
-		fmul	st(2),st			;y3=y2*r2*...
-		fmul	st(3),st			;x3=x2*r2
-		fmulp	st(2),st			;y3=y2*r2*r2
-		fxch	st(1)
-		fsubp	st(1),st			;r3= 1.5 - y3
-		;x3 = st(1)
-		;r3 = st(0)
-		fmulp	st(1), st
-		ret 4
-	}
-}
-#else
 WWINLINE float WWMath::Inv_Sqrt(float val)
 {
 	return 1.0f / (float)sqrt(val);
 }
-#endif
 
 
 #endif

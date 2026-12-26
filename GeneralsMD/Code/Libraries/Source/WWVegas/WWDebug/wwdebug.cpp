@@ -43,7 +43,12 @@
 
 
 #include "wwdebug.h"
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+#include <errno.h>
+#endif
 //#include "win.h" can use this if allowed to see wwlib
 #include <stdlib.h>
 #include <stdarg.h>
@@ -51,10 +56,17 @@
 #include <assert.h>
 #include <string.h>
 #include <signal.h>
+#ifdef _WIN32
 #include "Except.h"
+#endif
 
 
-static PrintFunc			_CurMessageHandler = NULL;
+#ifndef _WIN32
+static void Stderr_Message_Handler(DebugType, const char *text) { fputs(text, stderr); fflush(stderr); }
+static PrintFunc _CurMessageHandler = Stderr_Message_Handler;
+#else
+static PrintFunc _CurMessageHandler = NULL;
+#endif
 static AssertPrintFunc	_CurAssertHandler = NULL;
 static TriggerFunc		_CurTriggerHandler = NULL;
 static ProfileFunc		_CurProfileStartHandler = NULL;
@@ -65,7 +77,7 @@ static ProfileFunc		_CurProfileStopHandler = NULL;
 
 void Convert_System_Error_To_String(int id, char* buffer, int buf_len)
 {
-#ifndef _UNIX
+#ifdef _WIN32
 	FormatMessage(
 		FORMAT_MESSAGE_FROM_SYSTEM,
 		NULL,
@@ -74,12 +86,18 @@ void Convert_System_Error_To_String(int id, char* buffer, int buf_len)
 		buffer,
 		buf_len,
 		NULL);
+#else
+    if (buffer && buf_len > 0) snprintf(buffer, buf_len, "%s", strerror(id));
 #endif
 }
 
 int Get_Last_System_Error()
 {
+	#ifdef _WIN32
 	return GetLastError();
+#else
+    return errno;
+#endif
 }
 
 /***********************************************************************************************
@@ -203,7 +221,7 @@ void WWDebug_Printf(const char * format,...)
 		char buffer[4096];
 
 		va_start(va, format);
-		vsprintf(buffer, format, va);
+		vsnprintf(buffer, sizeof(buffer), format, va);
 		WWASSERT((strlen(buffer) < sizeof(buffer)));
 
 		_CurMessageHandler(WWDEBUG_TYPE_INFORMATION, buffer);
@@ -233,7 +251,7 @@ void WWDebug_Printf_Warning(const char * format,...)
 		char buffer[4096];
 
 		va_start(va, format);
-		vsprintf(buffer, format, va);
+		vsnprintf(buffer, sizeof(buffer), format, va);
 		WWASSERT((strlen(buffer) < sizeof(buffer)));
 
 		_CurMessageHandler(WWDEBUG_TYPE_WARNING, buffer);
@@ -263,7 +281,7 @@ void WWDebug_Printf_Error(const char * format,...)
 		char buffer[4096];
 
 		va_start(va, format);
-		vsprintf(buffer, format, va);
+		vsnprintf(buffer, sizeof(buffer), format, va);
 		WWASSERT((strlen(buffer) < sizeof(buffer)));
 
 		_CurMessageHandler(WWDEBUG_TYPE_ERROR, buffer);
@@ -287,6 +305,13 @@ void WWDebug_Printf_Error(const char * format,...)
 #ifdef WWDEBUG
 void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
 {
+#ifndef _WIN32
+    char buffer[4096];
+    snprintf(buffer,sizeof(buffer),"%s (%d) Assert: %s\n",file,line,expr);
+    if (_CurAssertHandler) _CurAssertHandler(buffer);
+    else { fputs(buffer,stderr); fflush(stderr); __builtin_trap(); }
+#else
+
 	if (_CurAssertHandler != NULL) {
 
 		char buffer[4096];
@@ -313,10 +338,12 @@ void WWDebug_Assert_Fail(const char * expr,const char * file, int line)
       }
 
 		if (code == IDRETRY) {
-			_asm int 3;
+			WWDEBUG_BREAK;
       	return;
 		}
    }
+
+#endif
 }
 #endif
 
@@ -445,7 +472,7 @@ void WWDebug_Profile_Stop( const char * title)
 
 
 
-#ifdef WWDEBUG
+#if defined(WWDEBUG) && defined(_WIN32)
 /***********************************************************************************************
  * WWDebug_DBWin32_Message_Handler --                                                          *
  *                                                                                             *
@@ -519,3 +546,7 @@ void WWDebug_DBWin32_Message_Handler( const char * str )
     return;
 }
 #endif // WWDEBUG
+
+#if defined(WWDEBUG) && !defined(_WIN32)
+void WWDebug_DBWin32_Message_Handler(const char *text) { fputs(text, stderr); fflush(stderr); }
+#endif

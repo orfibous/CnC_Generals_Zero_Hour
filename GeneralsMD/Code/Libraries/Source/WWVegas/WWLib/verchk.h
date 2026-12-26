@@ -42,7 +42,17 @@
 #ifndef __VERCHK_H
 #define __VERCHK_H
 
+#ifdef _WIN32
 #include <windows.h>
+#else
+#include "Platform/PlatformCompat.h"
+struct VS_FIXEDFILEINFO {
+    DWORD dwSignature, dwStrucVersion, dwFileVersionMS, dwFileVersionLS;
+    DWORD dwProductVersionMS, dwProductVersionLS, dwFileFlagsMask, dwFileFlags;
+    DWORD dwFileOS, dwFileType, dwFileSubtype, dwFileDateMS, dwFileDateLS;
+};
+struct FILETIME { DWORD dwLowDateTime, dwHighDateTime; };
+#endif
 
 // Obtain version information from the specified file.
 bool GetVersionInfo(char* filename, VS_FIXEDFILEINFO* fileInfo);

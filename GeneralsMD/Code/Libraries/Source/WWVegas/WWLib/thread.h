@@ -27,7 +27,11 @@
 #endif
 
 #include "always.h"
-#include "Vector.H"
+
+#ifndef _WIN32
+#include <atomic>
+#include <thread>
+#endif
 
 struct _EXCEPTION_POINTERS;
 
@@ -60,7 +64,7 @@ public:
 	// Thread priority 0 is normal, positive numbers are higher and normal and negative are lower.
 	void Set_Priority(int priority);
 
-	// Stop thread execution. Kill after ms milliseconds if not responding.
+	// Stop cooperatively and join on Linux; ms is a legacy Win32 termination timeout.
 	void Stop(unsigned ms=3000);
 
 	// Put current thread sleep for ms milliseconds (can be called from any thread, ThreadClass or other)
@@ -86,20 +90,33 @@ protected:
 	// User defined thread function. The thread function should check for "running" flag every now and then
 	// and exit the thread if running is false.
 	virtual void Thread_Function() = 0;
+	#ifdef _WIN32
 	volatile bool running;
+#else
+	std::atomic<bool> running;
+#endif
 
 	// Name of thread.
 	char ThreadName[64];
 
 	// ID of thread.
+	#ifdef _WIN32
 	unsigned ThreadID;
+#else
+	std::atomic<unsigned> ThreadID{0};
+#endif
 
 	// Exception handler for this thread.
 	ExceptionHandlerType ExceptionHandler;
 
 private:
 	static void __cdecl Internal_Thread_Function(void*);
+	#ifdef _WIN32
 	volatile unsigned long handle;
+#else
+	std::thread worker;
+	std::atomic<bool> active{false};
+#endif
 	int thread_priority;
 };
 

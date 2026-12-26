@@ -131,27 +131,22 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
 
 ---
 
-### Phase 2 — Core `WWVegas` Foundation (`WWDebug`, `WWLib`, `WWMath`, `WWSaveLoad`, `Wwutil`)
+### Phase 2 — Core `WWVegas` Foundation (`WWDebug`, `WWLib`, `WWMath`, `WWSaveLoad`, `Wwutil`) *(Completed)*
 **Goal:** Compile Westwood's foundational non-graphics libraries cleanly on Linux x86_64.
 
 1. **`WWDebug` (3 `.cpp`):**
-   - Replace Win32 debug output (`OutputDebugString` → `stderr`/log), `CRITICAL_SECTION` → `std::recursive_mutex`, and inline `__asm` stack/debug breaks (`__builtin_trap()` / `raise(SIGTRAP)`).
+   - [x] Replaced Win32 debug output (`OutputDebugString` → `stderr`), `CRITICAL_SECTION` → `std::recursive_mutex`, and inline `__asm` breaks/timers with `__builtin_trap()` and `PlatformGetPerfCounter()`.
 2. **`WWMath` (35 `.cpp`):**
-   - Replace x86 `__asm` in `wwmath.h`, `vp.cpp` (VectorProcessor), and `matrix3d.cpp` with portable C++ (and optional SSE2 intrinsics via `<immintrin.h>`).
-   - Guard/verify FPU control-word helpers (`Fast_To_Int_Truncate`, `Fast_To_Int_Floor`, etc.).
-   - Add unit tests for matrix multiplication, quaternions, `VectorProcessor`, and AABB/OBB intersection.
-3. **`WWLib` (80 `.cpp`):**
-   - **Memory (`always.h`):** Reconcile custom `operator new`/`delete` and `W3DMPO` memory pool glue with C++17 (sized `delete`, `noexcept`, alignment) without breaking third-party Linux shared libraries.
-   - **Concurrency (`mutex.h`, `thread.cpp`, `critsection.h`):** Replace Win32 `CRITICAL_SECTION`, `CreateThread`, `WaitForSingleObject`, and `__asm` atomics with `std::mutex`, `std::thread`, `std::condition_variable`, and `std::atomic`.
-   - **Inline assembly:** Replace `__asm` in `lcw.cpp`, `rlerle.h`, `blitblit.h`, `mpu.cpp`, `cpudetect.cpp` (`<cpuid.h>`).
-   - **File I/O (`rawfile.cpp`, `bufffile.cpp`, `ffactory.cpp`):** Replace Win32 `CreateFile`/`ReadFile`/`WriteFile` with POSIX `open`/`read`/`write` or `FILE*`, with `/` path normalization and case-insensitive fallback.
-   - **Registry (`registry.cpp`):** Implement INI-backed registry store under XDG config path.
-   - **Skip/exclude Windows-only obsolete files** from Linux CMake target: `ddraw.cpp`, `dib.cpp`, `Except.cpp` (replace with POSIX signal/backtrace), `wwmouse.cpp` (DirectInput/Win32 cursor), `win.cpp`, `launch.cpp`, `realcrc.cpp` (keep portable parts).
+   - [x] Replaced x86 `__asm` in `wwmath.h`, `vp.cpp`, `matrix3d.cpp`, and `quat.cpp` with deterministic portable C++17 and fixed strict-aliasing / LP64 wire types.
+   - [x] Added whole-archive CTest suite `zh_test_wwmath` (matrices, quaternions, `VectorProcessor`, collision math, culling, splines).
+3. **`WWLib` (62 runtime `.cpp`; 18 obsolete DirectDraw/Win32 DSP files cleanly excluded):**
+   - [x] Ported `always.h`, `bittype.h`, `win.h` (exact fixed-width types, C++17 allocator declarations, `W3DMPO` compatibility).
+   - [x] Ported concurrency (`critsection.h`, `mutex.h/.cpp`, `thread.h/.cpp`), timing (`systimer`, `stimer`, `mpu`), CPUID (`cpudetect.cpp`), LCW/RLE/crypto, POSIX file I/O with backslash normalization & case-insensitive lookup, 32-bit chunk/MIX/TGA wire layouts, and XDG INI-backed `RegistryClass`.
+   - [x] Added whole-archive CTest suite `zh_test_wwlib`.
 4. **`WWSaveLoad` (12 `.cpp`) & `Wwutil` (2 `.cpp`):**
-   - Audit chunk headers (`ChunkLoadClass` / `ChunkSaveClass`) for strict 32-bit struct sizes (`uint32_t` instead of `unsigned long`) so `.w3d` and save files parse identically on LP64.
-   - Replace Win32 file/time calls in `Wwutil`.
+   - [x] Audited `PointerRemapClass` for 64-bit pointers (preserving legacy 32-bit token support) and 32-bit chunk IDs, ported `saveload.cpp` and `Wwutil`, and added whole-archive CTest suite `zh_test_wwsaveload`.
 
-**Exit Gate:** `zh_wwdebug`, `zh_wwmath`, `zh_wwlib`, `zh_wwsaveload`, `zh_wwutil` compile and link cleanly on GCC & Clang with passing unit tests.
+**Exit Gate:** `zh_wwdebug`, `zh_wwmath`, `zh_wwlib`, `zh_wwsaveload`, `zh_wwutil` compile with zero warnings and pass all CTest & ASan/UBSan suites on GCC & Clang. *(Passed)*
 
 ---
 

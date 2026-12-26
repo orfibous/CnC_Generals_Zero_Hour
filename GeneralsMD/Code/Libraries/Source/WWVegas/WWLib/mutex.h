@@ -25,6 +25,9 @@
 
 #include "always.h"
 #include "thread.h"
+#ifndef _WIN32
+#include <mutex>
+#endif
 
 
 // Always use mutex or critical section when accessing the same data from multiple threads!
@@ -117,11 +120,19 @@ public:
 
 class FastCriticalSectionClass
 {
+#ifdef _WIN32
 	unsigned Flag;
+#else
+	std::mutex native_mutex;
+#endif
 
 public:
 	// Name can (and usually should) be NULL. Use name only if you wish to create a globally unique mutex
+	#ifdef _WIN32
 	FastCriticalSectionClass() : Flag(0) {}
+#else
+	FastCriticalSectionClass() = default;
+#endif
 
 	class LockClass
 	{
@@ -129,6 +140,7 @@ public:
 	public:
 		__forceinline LockClass(FastCriticalSectionClass& critical_section) : cs(critical_section)
 		{
+#ifdef _WIN32
 		  unsigned& nFlag=cs.Flag;
 
 		  #define ts_lock _emit 0xF0
@@ -159,11 +171,18 @@ public:
 
       BitSet:
         ;
+#else
+            cs.native_mutex.lock();
+#endif
 		}
 
 		~LockClass()
 		{
+      #ifdef _WIN32
       cs.Flag=0;
+#else
+      cs.native_mutex.unlock();
+#endif
 		}
     
 	private:

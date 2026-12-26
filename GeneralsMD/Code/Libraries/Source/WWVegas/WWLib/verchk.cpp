@@ -16,6 +16,15 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "verchk.h"
+bool GetVersionInfo(char *,VS_FIXEDFILEINFO *info) { if (info) *info={}; return false; }
+bool GetFileCreationTime(char *,FILETIME *time) { if (time) *time={}; return false; }
+int Compare_EXE_Version(int,const char *) { return 0; }
+
+#else
+
+
 /***********************************************************************************************
  ***              C O N F I D E N T I A L  ---  W E S T W O O D  S T U D I O S               ***
  ***********************************************************************************************
@@ -244,3 +253,5 @@ Compare_EXE_Version (int app_instance, const char *filename)
 
 	return retval;
 }
+
+#endif // _WIN32

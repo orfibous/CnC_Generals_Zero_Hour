@@ -16,6 +16,21 @@
 **	along with this program.  If not, see <http://www.gnu.org/licenses/>.
 */
 
+#if !defined(_WIN32)
+#include "win.h"
+#include <cerrno>
+#include <cstdio>
+#include <cstring>
+HINSTANCE ProgramInstance = nullptr;
+HWND MainWindow = nullptr;
+bool GameInFocus = true;
+#ifdef _DEBUG
+void Print_Win32Error(unsigned long error) { std::fprintf(stderr, "%s\n", std::strerror(static_cast<int>(error))); }
+#endif
+
+#else
+
+
 #include "always.h"
 #include "win.h"
 #include "wwdebug.h"
@@ -49,3 +64,5 @@ void __cdecl Print_Win32Error(unsigned long win32Error)
 }
 #endif
 
+
+#endif // _WIN32
