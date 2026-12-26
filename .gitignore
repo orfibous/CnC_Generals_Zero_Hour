@@ -28,5 +28,7 @@ CMakeUserPresets.json
 
 # Runtime logs and local game data overrides
 *.log
+DebugLogFile.txt
+Perf.txt
 Generals/Run/Data/
 GeneralsMD/Run/Data/

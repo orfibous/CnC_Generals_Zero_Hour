@@ -1,4 +1,0 @@
-*** Initing Memory Manager prior to main!
-Setting MemoryPool initFillerValue to c3c3c3c3 (index 5)
-*** Initing Memory Manager prior to main!
-Setting MemoryPool initFillerValue to c3c3c3c3 (index 5)
