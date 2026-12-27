@@ -28,7 +28,9 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
-#include "windows.h"
+#ifdef _WIN32
+#include <windows.h>
+#endif
 
 #include "Common/GameType.h"
 #include "Common/MessageStream.h"
@@ -54,7 +56,7 @@
 
 LookAtTranslator *TheLookAtTranslator = NULL;
 
-static enum
+enum
 {
 	DIR_UP = 0,
 	DIR_DOWN,
@@ -666,6 +668,8 @@ GameMessageDisposition LookAtTranslator::translateGameMessage(const GameMessage 
 		}
 #endif // #if defined(_DEBUG) || defined(_INTERNAL)
 
+		default:
+			break;
 	}  // end switch
 
 	return disp;

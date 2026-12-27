@@ -994,6 +994,8 @@ WinInputReturnCode GameWindowManager::winProcessMouseEvent( GameWindowMessage ms
 
 				}  // end mouse event none or left drag
 
+				default:
+					break;
 			}  // end switch
 
 			// mark event handled

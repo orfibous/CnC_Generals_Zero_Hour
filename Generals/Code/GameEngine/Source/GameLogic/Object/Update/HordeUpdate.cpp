@@ -213,6 +213,8 @@ void HordeUpdate::joinOrLeaveHorde(SimpleObjectIterator *iter, Bool join)
 
 			}
 			break;
+		default:
+			break;
 	}
 
 

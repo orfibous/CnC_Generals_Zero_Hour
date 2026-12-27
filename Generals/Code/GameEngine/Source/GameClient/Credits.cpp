@@ -78,8 +78,8 @@ const FieldParse CreditsManager::m_creditsFieldParseTable[] =
 	{ "MinorTitleColor",		INI::parseColorInt,									NULL,	offsetof( CreditsManager, m_positionColor )  },
 	{ "NormalColor",				INI::parseColorInt,									NULL,	offsetof( CreditsManager, m_normalColor )  },
 	{ "Style",							INI::parseLookupList,								CreditStyleNames,	offsetof( CreditsManager, m_currentStyle )  },
-	{ "Blank",							CreditsManager::parseBlank,					NULL,	NULL  },
-	{ "Text",								CreditsManager::parseText,					NULL,	NULL  },
+	{ "Blank",							CreditsManager::parseBlank,					NULL,	0  },
+	{ "Text",								CreditsManager::parseText,					NULL,	0  },
 
 	{ NULL,										NULL,													NULL, 0 }  // keep this last
 

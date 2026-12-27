@@ -1203,6 +1203,8 @@ void InGameUI::setRadiusCursor(RadiusCursorType cursorType, const SpecialPowerTe
 			radius = specPowTempl ? specPowTempl->getRadiusCursorRadius() : 0.0f;
 			break;
 
+		default:
+			break;
 	}
 
 	if (radius <= 0.0f)
@@ -2586,6 +2588,8 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_DO_INVALID_HINT:
 						setMouseCursor( Mouse::GENERIC_INVALID );
 						break;
+					default:
+						break;
 				}
 			}
 			break;
@@ -2606,6 +2610,8 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					case GameMessage::MSG_DO_ATTACK_OBJECT_HINT:
 					case GameMessage::MSG_DO_ATTACK_OBJECT_AFTER_MOVING_HINT:
 						setMouseCursor(Mouse::INVALID_BUILD_PLACEMENT);
+						break;
+					default:
 						break;
 				}
 			}
@@ -2670,6 +2676,8 @@ void InGameUI::createCommandHint( const GameMessage *msg )
 					}
 				}
 			}
+			break;
+		default:
 			break;
 	}
 }
@@ -4186,6 +4194,8 @@ Bool InGameUI::canSelectedObjectsDoAction( ActionType action, const Object *obje
 				success = (obj->isKindOf(KINDOF_AUTO_RALLYPOINT) && obj->isLocallyControlled());
 				break;
 			}
+			default:
+				break;
 		}
 
 		if( success )

@@ -80,7 +80,7 @@ static ScriptGroup *s_mtGroup = NULL;
 // These strings must be in the same order as they are in their definitions 
 // (See SHELL_SCRIPT_HOOK_* )
 //
-char *TheShellHookNames[]=
+const char *TheShellHookNames[]=
 {
 	"ShellMainMenuCampaignPushed", //SHELL_SCRIPT_HOOK_MAIN_MENU_CAMPAIGN_SELECTED,
 	"ShellMainMenuCampaignHighlighted", //SHELL_SCRIPT_HOOK_MAIN_MENU_CAMPAIGN_HIGHLIGHTED,
@@ -147,7 +147,7 @@ enum { K_SCRIPT_LIST_DATA_VERSION_1 = 1,
 			end_of_the_enumeration
 };
 
-static Condition::ConditionType ParameterChangesVer2[] = 
+static const Int ParameterChangesVer2[] =
 { 
 	// Seven Changed from version 1.
 	Condition::TEAM_INSIDE_AREA_PARTIALLY, 
@@ -157,7 +157,7 @@ static Condition::ConditionType ParameterChangesVer2[] =
 	Condition::TEAM_ENTERED_AREA_ENTIRELY, 
 	Condition::TEAM_EXITED_AREA_ENTIRELY, 
 	Condition::TEAM_EXITED_AREA_PARTIALLY, 
-	(Condition::ConditionType) -1,
+	-1,
 };
 
 enum { AT_END = 0x00FFFFFF };
@@ -1621,7 +1621,7 @@ AsciiString Condition::getUiText(void)
 	Int i;
 
 	if (m_hasWarnings) {
-		uiText = "[???]";
+		uiText = "[??\?]";
 	}
 
 	for (i=0; i<MAX_PARMS; i++) {
@@ -1696,6 +1696,8 @@ Bool Condition::ParseConditionDataChunk(DataChunkInput &file, DataChunkInfo *inf
 				pCondition->m_parms[0] = newInstance(Parameter)(Parameter::SIDE, 0);
 				pCondition->m_parms[0]->friend_setString(THIS_PLAYER);
 			}
+			break;
+		default:
 			break;
 	}
 	Condition *pLast = pOr->getFirstAndCondition();
@@ -1790,7 +1792,7 @@ AsciiString Parameter::getUiText(void) const
 	AsciiString uiText;
 	AsciiString uiString = m_string;
 	if (uiString.isEmpty()) {
-		uiString = "???";
+		uiString = "??\?";
 	}
 
 	Coord3D pos;
@@ -1858,7 +1860,7 @@ AsciiString Parameter::getUiText(void) const
 			if (m_int >= KINDOF_FIRST && m_int < KINDOF_COUNT )
 				uiText.format("Kind is '%s'", KindOfMaskType::getNameFromSingleBit(m_int));
 			else 
-				uiText.format("Kind is '???'");
+				uiText.format("Kind is '??\?'");
 			break;
 		case SIDE:
 			uiText.format("Player '%s'", uiString.str());
@@ -1979,7 +1981,7 @@ AsciiString Parameter::getUiText(void) const
 			if (m_int >= BSTATUS_YES && m_int < BSTATUS_NUM_TYPES )
 				uiText.format("Buildable (%s)", BuildableStatusNames[m_int - BSTATUS_YES]);
 			else 
-				uiText.format("Buildable (???)");
+				uiText.format("Buildable (??\?)");
 			break;
 		
 		case SURFACES_ALLOWED:
@@ -1987,7 +1989,7 @@ AsciiString Parameter::getUiText(void) const
 			if (m_int > 0 && m_int <= 3)
 				uiText.format("Surfaces Allowed: %s", Surfaces[m_int - 1]);
 			else 
-				uiText.format("Surfaces Allowed: ???");
+				uiText.format("Surfaces Allowed: ??\?");
 			break;
 		}
 
@@ -1996,14 +1998,14 @@ AsciiString Parameter::getUiText(void) const
 			if (m_int > 0 && m_int < View::SHAKE_COUNT)
 				uiText.format("Shake Intensity: %s", ShakeIntensities[m_int]);
 			else
-				uiText.format("Shake Intensity: ???");
+				uiText.format("Shake Intensity: ??\?");
 			break;
 		}
 		
 		case OBJECT_STATUS:
 		{
 			if (m_string.isEmpty()) {
-				uiText.format("Object Status is '???'");
+				uiText.format("Object Status is '??\?'");
 			} else {
 				uiText.format("Object Status is '%s'", m_string.str());
 			}
@@ -2138,7 +2140,7 @@ Parameter *Parameter::ReadParameter(DataChunkInput &file)
 				}
 				if( !pParm->m_string.compareNoCase( "CRUSHER" ) )
 				{
-					//????
+					//??\??
 					pParm->setInt(i);
 					found = true;
 					DEBUG_CRASH(( "Kindof CRUSHER no longer exists -- in order to get your map to load, it has been switched to OBSTACLE, please call Kris (x36844).", pParm->m_string.str()));
@@ -2146,7 +2148,7 @@ Parameter *Parameter::ReadParameter(DataChunkInput &file)
 				}
 				else if( !pParm->m_string.compareNoCase( "CRUSHABLE" ) )
 				{
-					//????
+					//??\??
 					pParm->setInt(i);
 					found = true;
 					DEBUG_CRASH(( "Kindof CRUSHABLE no longer exists -- in order to get your map to load, it has been switched to OBSTACLE, please call Kris (x36844).", pParm->m_string.str()));
@@ -2154,7 +2156,7 @@ Parameter *Parameter::ReadParameter(DataChunkInput &file)
 				}
 				else if( !pParm->m_string.compareNoCase( "OVERLAPPABLE" ) )
 				{
-					//????
+					//??\??
 					pParm->setInt(i);
 					found = true;
 					DEBUG_CRASH(( "Kindof OVERLAPPABLE no longer exists -- in order to get your map to load, it has been switched to OBSTACLE, please call Kris (x36844).", pParm->m_string.str()));
@@ -2320,7 +2322,7 @@ AsciiString ScriptAction::getUiText(void)
 	Int i;
 
 	if (m_hasWarnings) {
-		uiText = "[???]";
+		uiText = "[??\?]";
 	}
 
 	for (i=0; i<MAX_PARMS; i++) {
@@ -2447,6 +2449,8 @@ Bool ScriptAction::ParseActionDataChunk(DataChunkInput &file, DataChunkInfo *inf
 				pScriptAction->m_parms[1] = newInstance(Parameter)(Parameter::BOOLEAN, 1);
 				break;
 			}
+		default:
+			break;
 	}
 
 

@@ -395,7 +395,7 @@ SupplyTruckStateMachine::SupplyTruckStateMachine( Object *owner ) : StateMachine
 	{
 		StateConditionInfo(ownerIdle, ST_IDLE, NULL),
 		StateConditionInfo(ownerDocking, ST_DOCKING, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	static const StateConditionInfo idleConditions[] = 
@@ -404,21 +404,21 @@ SupplyTruckStateMachine::SupplyTruckStateMachine( Object *owner ) : StateMachine
 		StateConditionInfo(isForcedIntoWantingState, ST_WANTING, NULL),
 		StateConditionInfo(ownerDocking, ST_DOCKING, NULL),
 		StateConditionInfo(ownerNotDockingOrIdle, ST_BUSY, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	static const StateConditionInfo wantingConditions[] = 
 	{
 		StateConditionInfo(ownerDocking, ST_DOCKING, NULL),
 		StateConditionInfo(ownerNotDockingOrIdle, ST_BUSY, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	static const StateConditionInfo regroupingConditions[] = 
 	{
 		StateConditionInfo(ownerIdle, ST_IDLE, NULL),
 		StateConditionInfo(ownerDocking, ST_DOCKING, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	static const StateConditionInfo dockingConditions[] = 
@@ -426,7 +426,7 @@ SupplyTruckStateMachine::SupplyTruckStateMachine( Object *owner ) : StateMachine
 		StateConditionInfo(isForcedIntoBusyState, ST_BUSY, NULL),
 		StateConditionInfo(ownerAvailableForSupplying, ST_WANTING, NULL),
 		StateConditionInfo(ownerNotDockingOrIdle, ST_BUSY, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	// order matters: first state is the default state.

@@ -1760,7 +1760,8 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 			if (msg->getArgument(0)->boolean)
 			{
 				// transfer control to any living ally
-				for (Int i=0; i<ThePlayerList->getPlayerCount(); ++i)
+				Int i;
+				for (i=0; i<ThePlayerList->getPlayerCount(); ++i)
 				{
 					if (i != msg->getPlayerIndex())
 					{
@@ -1960,6 +1961,8 @@ void GameLogic::logicMessageDispatcher( GameMessage *msg, void *userData )
 
 		}  // end pick specialized science
 
+		default:
+			break;
 	}  // end switch
 
 	/**/ /// @todo: multiplayer semantics

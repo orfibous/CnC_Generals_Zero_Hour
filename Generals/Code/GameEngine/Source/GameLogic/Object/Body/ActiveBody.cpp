@@ -376,6 +376,8 @@ void ActiveBody::attemptDamage( DamageInfo *damageInfo )
 			allowModifier = FALSE;
 			break;
 		}
+		default:
+			break;
 	}
 
 	if (allowModifier)
@@ -774,7 +776,8 @@ void ActiveBody::createParticleSystems( const AsciiString &boneBaseName,
 
 		// find the actual bone location to use and mark that bone index as used
 		Int count = 0;
-		for( Int j = 0; j < numBones; j++ )
+		Int j;
+		for( j = 0; j < numBones; j++ )
 		{
 
 			// ignore bone positions that have already been used
@@ -1091,6 +1094,8 @@ void ActiveBody::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLeve
 			case LEVEL_HEROIC:
 				veterancyChanged = *getObject()->getTemplate()->getSoundPromotedHero();
 				break;
+			default:
+				break;
 		}
 
 		veterancyChanged.setObjectID(getObject()->getID());
@@ -1157,6 +1162,8 @@ void ActiveBody::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLeve
 			clearArmorSetFlag(ARMORSET_VETERAN);
 			clearArmorSetFlag(ARMORSET_ELITE);
 			setArmorSetFlag(ARMORSET_HERO);
+			break;
+		default:
 			break;
 	}
 }

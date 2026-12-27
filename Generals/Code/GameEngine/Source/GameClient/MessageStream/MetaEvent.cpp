@@ -552,6 +552,8 @@ GameMessageDisposition MetaEventTranslator::translateGameMessage(const GameMessa
 				break;
 			}
 		
+			default:
+				break;
 		}
 
 	}

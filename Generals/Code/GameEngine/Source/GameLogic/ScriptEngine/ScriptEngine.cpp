@@ -56,6 +56,13 @@
 #include "GameLogic/ScriptEngine.h"
 #include "GameLogic/SidesList.h"
 
+#if !defined(_WIN32)
+typedef void (*FARPROC)(void);
+static inline HMODULE LoadLibrary(const char *) { return NULL; }
+static inline BOOL FreeLibrary(HMODULE) { return FALSE; }
+static inline FARPROC GetProcAddress(HMODULE, const char *) { return NULL; }
+#endif
+
 #ifdef _INTERNAL
 // for occasional debugging...
 //#pragma optimize("", off)
@@ -434,11 +441,13 @@ ScriptEngine::~ScriptEngine()
 void ScriptEngine::init( void )
 {
 	if (TheGlobalData->m_windowed)
+	{
 		if (TheGlobalData->m_scriptDebug) {
 			st_DebugDLL = LoadLibrary("DebugWindow.dll");
 		} else {
 			st_DebugDLL = NULL;
 		}
+	}
 		
 		if (TheGlobalData->m_particleEdit) {
 			st_ParticleDLL = LoadLibrary("ParticleEditor.dll");
@@ -4769,9 +4778,9 @@ void ScriptEngine::update( void )
 	USE_PERF_TIMER(ScriptEngine)
 #ifdef SPECIAL_SCRIPT_PROFILING
 #ifdef DEBUG_LOGGING
-	__int64 startTime64;
+	Int64 startTime64;
 	double timeToUpdate=0.0f;
-	__int64 endTime64,freq64;
+	Int64 endTime64,freq64;
 	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);//LORENZEN'S NOTE_TO_SELF: USE THIS
 	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);//LORENZEN'S NOTE_TO_SELF: USE THIS
 /* dump out the named objects table.  For extremely intense debug only.  jba. :P
@@ -5355,7 +5364,6 @@ void ScriptEngine::runScript(const AsciiString& scriptName, Team *pThisTeam)
 		}
 	}
 	// m_callingTeam is restored automatically via LatchRestore
-	m_conditionTeam = m_conditionTeam;
 	m_currentPlayer = savPlayer;
 }  // end runScript
 
@@ -6242,6 +6250,8 @@ void ScriptEngine::executeScript( Script *pScript )
 		case DIFFICULTY_EASY : if (!pScript->isEasy()) return;  break;
 		case DIFFICULTY_NORMAL : if (!pScript->isNormal()) return;  break;
 		case DIFFICULTY_HARD : if (!pScript->isHard()) return;  break;
+		default:
+			break;
 	}
 	// If we are doing peridic evaluation, check the frame.
 	if (TheGameLogic->getFrame()<pScript->getFrameToEvaluate()) {
@@ -6254,9 +6264,9 @@ void ScriptEngine::executeScript( Script *pScript )
 	}
 #ifdef DEBUG_LOGGING
 #ifdef SPECIAL_SCRIPT_PROFILING
-	__int64 startTime64;
+	Int64 startTime64;
 	Real timeToEvaluate=0.0f;
-	__int64 endTime64,freq64;
+	Int64 endTime64,freq64;
 	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
 	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
 #endif
@@ -6788,7 +6798,7 @@ Bool ScriptEngine::isScienceAcquired( Int playerIndex, ScienceType science, Bool
 
 //-------------------------------------------------------------------------------------------------
 /** if the object has a specified topple direction, change it to direction. Otherwise add it to the
-/** list. */
+ * list. */
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::setToppleDirection( const AsciiString& objectName, const Coord3D *direction )
 {
@@ -6816,7 +6826,7 @@ void ScriptEngine::setToppleDirection( const AsciiString& objectName, const Coor
 
 //-------------------------------------------------------------------------------------------------
 /** if the object is named and has a specified topple direction, topple adjust direction to reflect
-/** it. */
+ * it. */
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::adjustToppleDirection( Object *object, Coord2D *direction)
 {
@@ -6834,7 +6844,7 @@ void ScriptEngine::adjustToppleDirection( Object *object, Coord2D *direction)
 
 //-------------------------------------------------------------------------------------------------
 /** if the object is named and has a specified topple direction, topple adjust direction to reflect
-/** it. */
+ * it. */
 //-------------------------------------------------------------------------------------------------
 void ScriptEngine::adjustToppleDirection( Object *object, Coord3D *direction)
 {
@@ -6870,9 +6880,9 @@ Bool ScriptEngine::evaluateConditions( Script *pScript, Team *thisTeam, Player *
 #define COLLECT_CONDITION_EVAL_TIMES
 #endif
 #ifdef COLLECT_CONDITION_EVAL_TIMES
-	__int64 startTime64;
+	Int64 startTime64;
 	Real timeToEvaluate=0.0f;
-	__int64 endTime64,freq64;
+	Int64 endTime64,freq64;
 	QueryPerformanceFrequency((LARGE_INTEGER *)&freq64);
 	QueryPerformanceCounter((LARGE_INTEGER *)&startTime64);
 #endif

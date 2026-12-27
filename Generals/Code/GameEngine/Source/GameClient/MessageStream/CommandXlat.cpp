@@ -451,6 +451,8 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 						case TERTIARY_WEAPON:
 							soundToPlayPtr = templ->getPerUnitSound( "VoiceTertiaryWeaponMode" );
 							break;
+						default:
+							break;
 					}
 					objectWithSound = obj;
 					skip = true;
@@ -527,6 +529,8 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 								objectWithSound = obj;
 								skip = true;
 							}
+							break;
+						default:
 							break;
 					}
 				}
@@ -689,6 +693,8 @@ void pickAndPlayUnitVoiceResponse( const DrawableList *list, GameMessage::Type m
 					soundToPlay = TheAudio->getMiscAudio()->m_terroristInCarSelectVoice;
 					soundToPlay.setObjectID( objectWithSound->getID() );
 					TheAudio->addAudioEvent(&soundToPlay);
+					break;
+				default:
 					break;
 			}
 		}
@@ -1511,6 +1517,8 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 				case GUI_COMMAND_COMBATDROP:
 					currentlyValid = !obj ? TRUE : TheInGameUI->canSelectedObjectsDoAction( InGameUI::ACTIONTYPE_COMBATDROP_INTO, obj, InGameUI::SELECTION_ANY );
 					break;
+				default:
+					break;
 			}
 
 			if( currentlyValid )
@@ -1543,6 +1551,8 @@ GameMessage::Type CommandTranslator::evaluateContextCommand( Drawable *draw,
 							break;
 						case GUI_COMMAND_COMBATDROP:
 							msgType = issueCombatDropCommand( command, type, draw, pos );
+							break;
+						default:
 							break;
 					}
 
@@ -2239,7 +2249,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				{
 				}
 				// temp is the last drawable
-				for( temp; temp != NULL; temp = temp->getPrevDrawable() )
+				for( ; temp != NULL; temp = temp->getPrevDrawable() )
 				{
 					const Object *object = temp->getObject();
 					// if you've reached the end of the list, don't select anything
@@ -2345,7 +2355,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			{
 				// get the first drawable
 				temp = TheGameClient->firstDrawable();
-				for( temp; temp != NULL; temp = temp->getPrevDrawable() )
+				for( ; temp != NULL; temp = temp->getPrevDrawable() )
 				{
 					const Object *object = temp->getObject();
 					// if you've reached the end of the list, don't select anything
@@ -2383,7 +2393,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 					// find the next selectable drawable
 					temp = selectedDrawable->getNextDrawable();
 					//temp = selectedDrawable;
-					for( temp; temp != selectedDrawable; temp = temp->getNextDrawable() )
+					for( ; temp != selectedDrawable; temp = temp->getNextDrawable() )
 					{
 						if( hack == TRUE )
 						{
@@ -2465,7 +2475,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 				{
 				}
 				// temp is the last drawable
-				for( temp; temp != NULL; temp = temp->getPrevDrawable() )
+				for( ; temp != NULL; temp = temp->getPrevDrawable() )
 				{
 					const Object *object = temp->getObject();
 					// if you've reached the end of the list, don't select anything
@@ -2572,7 +2582,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 			{
 				// get the first drawable
 				temp = TheGameClient->firstDrawable();
-				for( temp; temp != NULL; temp = temp->getPrevDrawable() )
+				for( ; temp != NULL; temp = temp->getPrevDrawable() )
 				{
 					const Object *object = temp->getObject();
 					// if you've reached the end of the list, don't select anything
@@ -2610,7 +2620,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 					// find the next selectable drawable
 					temp = selectedDrawable->getNextDrawable();
 					//temp = selectedDrawable;
-					for( temp; temp != selectedDrawable; temp = temp->getNextDrawable() )
+					for( ; temp != selectedDrawable; temp = temp->getNextDrawable() )
 					{
 						if( hack == TRUE )
 						{
@@ -3624,7 +3634,7 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 		//-----------------------------------------------------------------------------------------
 		case GameMessage::MSG_META_DEMO_TOGGLE_BW_VIEW:
 		{   //We're not testing BW mode anymore, so use this message for toggling wireframe mode.
-			static mode=0;
+			static Int mode=0;
 			if (mode == 0)
 			{	//First turn on wireframe
 				TheTacticalView->set3DWireFrameMode(TRUE);
@@ -4589,6 +4599,8 @@ GameMessageDisposition CommandTranslator::translateGameMessage(const GameMessage
 #endif // DUMP_PERF_STATS
 
 
+		default:
+			break;
 	}  // end switch( msg->type )
 	
 
@@ -4610,6 +4622,8 @@ static Bool isSystemMessage( const GameMessage *msg )
 		case GameMessage::MSG_SET_REPLAY_CAMERA:
 		case GameMessage::MSG_FRAME_TICK:
 			return TRUE;
+		default:
+			break;
 	}
 	return FALSE;
 }

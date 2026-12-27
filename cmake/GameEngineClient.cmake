@@ -1,5 +1,5 @@
 # GameClient runtime sources from GameEngine.dsp; retain the legacy project unchanged.
-add_library(${prefix}_gameengine_client STATIC
+set(gameengine_client_sources
     "${code_dir}/GameEngine/Source/GameClient/Color.cpp"
     "${code_dir}/GameEngine/Source/GameClient/Credits.cpp"
     "${code_dir}/GameEngine/Source/GameClient/Display.cpp"
@@ -146,6 +146,18 @@ add_library(${prefix}_gameengine_client STATIC
     "${code_dir}/GameEngine/Source/GameClient/View.cpp"
     "${code_dir}/GameEngine/Source/GameClient/Water.cpp"
 )
+if(prefix STREQUAL "gen")
+    # Expansion-only sources absent from Base Generals GameEngine.dsp.
+    list(REMOVE_ITEM gameengine_client_sources
+        "${code_dir}/GameEngine/Source/GameClient/GUI/ChallengeGenerals.cpp"
+        "${code_dir}/GameEngine/Source/GameClient/GUI/GUICallbacks/Menus/ChallengeMenu.cpp"
+        "${code_dir}/GameEngine/Source/GameClient/ParabolicEase.cpp"
+        "${code_dir}/GameEngine/Source/GameClient/Snow.cpp"
+        "${code_dir}/GameEngine/Source/GameClient/System/Smudge.cpp"
+    )
+endif()
+add_library(${prefix}_gameengine_client STATIC ${gameengine_client_sources})
+
 target_link_libraries(${prefix}_gameengine_client PUBLIC ${prefix}_gameengine_common)
 target_precompile_headers(${prefix}_gameengine_client REUSE_FROM ${prefix}_gameengine_common)
 target_compile_options(${prefix}_gameengine_client PRIVATE -ffunction-sections -fdata-sections -Wno-invalid-offsetof)

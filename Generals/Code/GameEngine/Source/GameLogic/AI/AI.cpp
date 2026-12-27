@@ -179,10 +179,10 @@ static const FieldParse TheAIFieldParseTable[] =
 
  	{ "WallHeight",							INI::parseReal,NULL,		offsetof( TAiData, m_wallHeight ) },
 
-	{ "SideInfo",			AI::parseSideInfo,			NULL, NULL },
+	{ "SideInfo",			AI::parseSideInfo,			NULL, 0 },
 
 
-	{ "SkirmishBuildList",			AI::parseSkirmishBuildList,			NULL, NULL },
+	{ "SkirmishBuildList",			AI::parseSkirmishBuildList,			NULL, 0 },
 
 
  	{ "MinInfantryForGroup",		INI::parseInt,NULL,			offsetof( TAiData, m_minInfantryForGroup ) },
@@ -246,7 +246,7 @@ void AI::parseSkillSet(INI *ini, void *instance, void* store, const void* /*user
 {
 	static const FieldParse myFieldParse[] = 
 		{
-			{ "Science",											AI::parseScience,					NULL, NULL },
+			{ "Science",											AI::parseScience,					NULL, 0 },
 			{ NULL,							NULL,											NULL, 0 }  // keep this last
 		};
 
@@ -285,7 +285,7 @@ void AI::parseSkirmishBuildList(INI *ini, void *instance, void* /*store*/, const
 
 	static const FieldParse myFieldParse[] = 
 		{
-			{ "Structure",			BuildListInfo::parseStructure,			NULL, NULL },
+			{ "Structure",			BuildListInfo::parseStructure,			NULL, 0 },
 			{ NULL,							NULL,											NULL, 0 }  // keep this last
 		};
 

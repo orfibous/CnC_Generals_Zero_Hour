@@ -327,7 +327,7 @@ Particle::Particle( ParticleSystem *system, const ParticleInfo *info )
 	computeAlphaRate();
 
 	// set up colors
-	for( i=0; i<MAX_KEYFRAMES; i++ )
+	for( Int i=0; i<MAX_KEYFRAMES; i++ )
 		m_colorKey[i] = info->m_colorKey[i];
 
 	m_color = m_colorKey[0].color;
@@ -688,6 +688,8 @@ Bool Particle::isInvisible( void )
 					return true;
 			}
 			return false;
+		default:
+			break;
 	}
 
 	// should never get here - if we do, data is incorrect
@@ -806,7 +808,7 @@ void Particle::loadPostProcess( void )
 		controlParticleSystem( system );
 
 		// sanity
-		if( m_systemUnderControlID == NULL )
+		if( m_systemUnderControlID == INVALID_PARTICLE_SYSTEM_ID )
 		{
 
 			DEBUG_CRASH(( "Particle::loadPostProcess - Unable to find system under control pointer\n" ));
@@ -1026,6 +1028,8 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 			xfer->xferUser( &m_emissionVelocity.outward.otherSpeed, sizeof( GameClientRandomVariable ) );
 			break;
 
+		default:
+			break;
 	}  // end switch, m_emissionVelocityType
 
 	// emission volume type
@@ -1062,6 +1066,8 @@ void ParticleSystemInfo::xfer( Xfer *xfer )
 			xfer->xferReal( &m_emissionVolume.cylinder.length );
 			break;
 
+		default:
+			break;
 	}  // end switch, m_emissionVolumeType
 
 	// is emission volume hollow
@@ -1186,7 +1192,7 @@ ParticleSystem::ParticleSystem( const ParticleSystemTemplate *sysTemplate,
 	for( int i=0; i<MAX_KEYFRAMES; i++ )
 		m_alphaKey[i] = sysTemplate->m_alphaKey[i];
 
-	for( i=0; i<MAX_KEYFRAMES; i++ )
+	for( int i=0; i<MAX_KEYFRAMES; i++ )
 		m_colorKey[i] = sysTemplate->m_colorKey[i];
 
 	/// @todo It is confusing to do this conversion here...
@@ -1594,6 +1600,8 @@ const Coord3D *ParticleSystem::computeParticleVelocity( const Coord3D *pos )
 					newVel.z = speed * vel.z;
 					break;
 				}
+				default:
+					break;
 			}
 
 			break;
@@ -1929,7 +1937,7 @@ const ParticleInfo *ParticleSystem::generateParticleInfo( Int particleNum, Int p
 	info.m_color.blue = m_color.blue.getValue();
 */
 
-	for( i=0; i<MAX_KEYFRAMES; i++ )
+	for( Int i=0; i<MAX_KEYFRAMES; i++ )
 	{
 		info.m_colorKey[i] = m_colorKey[i];
 	}
@@ -2391,7 +2399,9 @@ ParticleInfo ParticleSystem::mergeRelatedParticleSystems( ParticleSystem *master
 	if (!masterParticleSystem || !slaveParticleSystem) {
 		DEBUG_CRASH(("masterParticleSystem or slaveParticleSystem was NULL. Should not happen. JKMCD"));
 		ParticleInfo bogus;
-		memset( &bogus, 0, sizeof( bogus ) );
+		// The constructor clears scalar fields; keep its Snapshot vtable intact.
+		for (auto &key : bogus.m_alphaKey) key = {};
+		for (auto &key : bogus.m_colorKey) key = {};
 		return bogus;
 	}
 
@@ -2420,7 +2430,7 @@ ParticleInfo ParticleSystem::mergeRelatedParticleSystems( ParticleSystem *master
 	for( int i=0; i<MAX_KEYFRAMES; i++ )
 		mergeInfo.m_alphaKey[i] = info->m_alphaKey[i];
 
-	for( i=0; i<MAX_KEYFRAMES; i++ )
+	for( int i=0; i<MAX_KEYFRAMES; i++ )
 		mergeInfo.m_colorKey[i] = info->m_colorKey[i];
 
 	mergeInfo.m_colorScale = info->m_colorScale;

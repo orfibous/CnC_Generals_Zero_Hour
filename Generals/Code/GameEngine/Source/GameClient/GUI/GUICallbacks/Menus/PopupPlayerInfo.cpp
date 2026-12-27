@@ -329,7 +329,7 @@ void BattleHonorTooltip(GameWindow *window,
 		return;
 	}
 
-	Int battleHonor = (Int)GadgetListBoxGetItemData( window, row, col );
+	Int battleHonor = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetListBoxGetItemData( window, row, col )));
 	if (battleHonor == 0)
 	{
 		//DEBUG_CRASH(("No Battle Honor in listbox row %d, col %d!", row, col));
@@ -476,14 +476,14 @@ void InsertBattleHonor(GameWindow *list, const Image *image, Bool enabled, Int i
 		itemData |= BATTLE_HONOR_NOT_GAINED;
 
 	GadgetListBoxAddEntryImage(list, image, row, column, height, width, TRUE, color);
-	GadgetListBoxSetItemData(list, (void *)itemData, row, column );
+	GadgetListBoxSetItemData(list, reinterpret_cast<void *>(static_cast<intptr_t>(itemData)), row, column );
 
 	/*
 	** removing text, since every place that adds text has alternate displays of the same thing
 	if (!text.isEmpty())
 	{
 		GadgetListBoxAddEntryText(list, text, GameSpyColor[GSCOLOR_DEFAULT], row+1, column, TRUE );
-		GadgetListBoxSetItemData(list, (void *)itemData, row+1, column );
+		GadgetListBoxSetItemData(list, reinterpret_cast<void *>(static_cast<intptr_t>(itemData)), row+1, column );
 		rowsToSkip++;
 	}
 	*/
@@ -1167,6 +1167,8 @@ void HandlePersistentStorageResponses( void )
 
 				}
 				break;
+				default:
+					break;
 			}
 		}
 	}
@@ -1234,6 +1236,7 @@ void GameSpyPlayerInfoOverlayInit( WindowLayout *layout, void *userData )
 	GadgetCheckBoxSetChecked(checkBoxAsianFont,!pref.getDisallowAsianText());
 	GadgetCheckBoxSetChecked(checkBoxNonAsianFont,!pref.getDisallowNonAsianText());
 
+#ifdef _WIN32
 	OSVERSIONINFO	osvi;
 	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
 	if (GetVersionEx(&osvi))
@@ -1246,6 +1249,7 @@ void GameSpyPlayerInfoOverlayInit( WindowLayout *layout, void *userData )
 				checkBoxNonAsianFont->winEnable(FALSE);
 		}
 	}
+#endif
 
 	//TheWindowManager->winSetModal(parent);
 } // GameSpyPlayerInfoOverlayInit
@@ -1321,7 +1325,7 @@ WindowMsgHandledType GameSpyPlayerInfoOverlayInput( GameWindow *window, Unsigned
 
 	return MSG_IGNORED;
 }// GameSpyPlayerInfoOverlayInput
-void messageBoxYes( void );
+static void messageBoxYes( void );
 //-------------------------------------------------------------------------------------------------
 /** Overlay window system callback */
 //-------------------------------------------------------------------------------------------------

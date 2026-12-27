@@ -356,6 +356,8 @@ void ControlBar::populateBuildTooltipLayout( const CommandButton *commandButton,
 						//	descrip.concat( L"\n\n" );
 						//	descrip.concat( TheGameText->fetch( "TOOLTIP:TooltipCannotBuildDueToPrerequisites" ) );
 						//	break;
+						default:
+							break;
 					}
 				}
 

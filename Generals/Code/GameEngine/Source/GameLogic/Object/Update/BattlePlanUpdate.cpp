@@ -304,6 +304,8 @@ CommandOption BattlePlanUpdate::getCommandOption() const
 			return OPTION_TWO;
 		case PLANSTATUS_SEARCHANDDESTROY:
 			return OPTION_THREE;
+		default:
+			break;
 	}
 	return (CommandOption)0;
 }
@@ -472,6 +474,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_OPENING );
 					TheAudio->removeAudioEvent( m_searchAndDestroyUnpack.getPlayingHandle() );
 					break;
+				default:
+					break;
 			}
 			break;
 
@@ -487,6 +491,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_WAITING_TO_CLOSE );
 					TheAudio->removeAudioEvent( m_searchAndDestroyIdle.getPlayingHandle() );
+					break;
+				default:
 					break;
 			}
 			break;
@@ -505,6 +511,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 				case PLANSTATUS_SEARCHANDDESTROY:
 					obj->clearModelConditionState( MODELCONDITION_DOOR_3_CLOSING );
 					TheAudio->removeAudioEvent( m_searchAndDestroyPack.getPlayingHandle() );
+					break;
+				default:
 					break;
 			}
 			break;
@@ -591,6 +599,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 					}
 					break;
 
+				default:
+					break;
 			}
 
 			break;
@@ -616,6 +626,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 						m_searchAndDestroyIdle.setObjectID( obj->getID() );
 						m_searchAndDestroyIdle.setPlayingHandle( TheAudio->addAudioEvent( &m_searchAndDestroyIdle ) );
 					}
+					break;
+				default:
 					break;
 			}
 			break;
@@ -655,6 +667,8 @@ void BattlePlanUpdate::setStatus( TransitionStatus newStatus )
 						m_searchAndDestroyPack.setObjectID( obj->getID() );
 						m_searchAndDestroyPack.setPlayingHandle( TheAudio->addAudioEvent( &m_searchAndDestroyPack ) );
 					}
+					break;
+				default:
 					break;
 			}
 			break;
@@ -776,6 +790,8 @@ void BattlePlanUpdate::setBattlePlan( BattlePlanStatus plan )
 				
 				break;
 			}
+			default:
+				break;
 		}
 
 		//Revert to default no-bonuses!

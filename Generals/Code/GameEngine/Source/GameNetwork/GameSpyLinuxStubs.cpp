@@ -762,7 +762,7 @@ void StartPatchCheck( void ) {}
 void CancelPatchCheckCallback( void ) {}
 void StartDownloadingPatches( void ) {}
 CNC_GAMESPY_WEAK_STUB void HandleCanceledDownload( Bool ) {}
-OverallStats::OverallStats()
+CNC_GAMESPY_WEAK_STUB OverallStats::OverallStats()
 {
     std::fill_n(wins, STATS_MAX, 0);
     std::fill_n(losses, STATS_MAX, 0);

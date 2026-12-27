@@ -82,8 +82,8 @@ const FieldParse TerrainRoadType::m_terrainBridgeFieldParseTable[] =
 
 	{ "DamagedToSound",								INI::parseAsciiString,				NULL, offsetof( TerrainRoadType, m_damageToSoundString[ BODY_DAMAGED ] ) },
 	{ "RepairedToSound",							INI::parseAsciiString,				NULL, offsetof( TerrainRoadType, m_repairedToSoundString[ BODY_DAMAGED ] ) },
-	{ "TransitionToOCL",							parseTransitionToOCL,					NULL,	NULL },
-	{ "TransitionToFX",								parseTransitionToFX,					NULL, NULL },
+	{ "TransitionToOCL",							parseTransitionToOCL,					NULL,	0 },
+	{ "TransitionToFX",								parseTransitionToFX,					NULL, 0 },
 
 
 	{ NULL,									NULL,													NULL, 0 },

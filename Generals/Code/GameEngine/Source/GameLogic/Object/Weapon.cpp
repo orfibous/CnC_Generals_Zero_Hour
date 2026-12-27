@@ -1405,7 +1405,7 @@ void WeaponStore::update()
 		if (curFrame >= ddi->m_delayDamageFrame)
 		{
 			// we never do projectile-detonation-damage via this code path.
-			const isProjectileDetonation = false;
+			const Bool isProjectileDetonation = false;
 			ddi->m_delayedWeapon->dealDamageInternal(ddi->m_delaySourceID, ddi->m_delayIntendedVictimID, &ddi->m_delayDamagePos, ddi->m_bonus, isProjectileDetonation);
 			ddi = m_weaponDDI.erase(ddi);
 		}
@@ -2087,6 +2087,8 @@ Real Weapon::getPercentReadyToFire() const
 				return (Real)timeSoFar / (Real)totalTime;
 			}
 		}
+		default:
+			break;
 	}
 	DEBUG_CRASH(("should not get here"));
 	return 0.0f;
@@ -2303,6 +2305,8 @@ Bool Weapon::privateFireWeapon(
 			//instead of inflicting damage, we are waiting for a period of time until the hack takes effect.
 			//return FALSE;
 		}	
+		default:
+			break;
 	}
 
 	WeaponBonus bonus;
@@ -2473,7 +2477,7 @@ Object* Weapon::forceFireWeapon( const Object *source, const Coord3D *pos)
 	//Fire the weapon at the position. Internally, it'll store the weapon projectile ID if so created.
 	ObjectID projectileID = INVALID_ID;
 	const Bool ignoreRange = true;
-	privateFireWeapon(source, NULL, pos, false, ignoreRange, NULL, &projectileID);
+	privateFireWeapon(source, NULL, pos, false, ignoreRange, 0, &projectileID);
 	return TheGameLogic->findObjectByID( projectileID );
 }
 
@@ -2549,6 +2553,8 @@ Bool Weapon::isDamageWeapon() const
 
 		case DAMAGE_HACK:
 			return FALSE;
+		default:
+			break;
 	}
 	
 	//Use no bonus

@@ -174,7 +174,7 @@ AIGuardMachine::AIGuardMachine( Object *owner ) :
 	static const StateConditionInfo attackAggressors[] =
 	{
 		StateConditionInfo(hasAttackedMeAndICanReturnFire, AI_GUARD_ATTACK_AGGRESSOR, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	// order matters: first state is the default state.
@@ -437,7 +437,7 @@ void AIGuardOuterState::xfer( Xfer *xfer )
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
 void AIGuardOuterState::loadPostProcess( void )
-{						 AIGuardOuterState
+{
 	onEnter();
 }  // end loadPostProcess
 

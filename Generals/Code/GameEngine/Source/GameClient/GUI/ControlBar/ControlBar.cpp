@@ -716,7 +716,7 @@ void CommandSet::parseCommandButton( INI* ini, void *instance, void *store, cons
 
 	// get the index to store the command at, and the command array itself
 	const CommandButton **buttonArray = (const CommandButton **)store;
-	Int buttonIndex = (Int)userData;
+	Int buttonIndex = static_cast<Int>(reinterpret_cast<intptr_t>(userData));
 
 	// sanity
 	DEBUG_ASSERTCRASH( buttonIndex < MAX_COMMANDS_PER_SET, ("parseCommandButton: button index '%d' out of range\n", 
@@ -822,7 +822,7 @@ ControlBar::ControlBar( void )
 	for( i = 0; i < MAX_PURCHASE_SCIENCE_RANK_8; i++ )
 		m_sciencePurchaseWindowsRank8[i] = NULL;
 
-	for( i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; i++ )
+	for( Int i = 0; i < MAX_SPECIAL_POWER_SHORTCUTS; i++ )
 	{
 		m_specialPowerShortcutButtons[i] = NULL;
 		m_specialPowerShortcutButtonParents[i] = NULL;
@@ -834,7 +834,6 @@ ControlBar::ControlBar( void )
 	m_rightHUDWindow = NULL;
 	m_rightHUDCameoWindow = NULL;
 	for( i = 0; i < MAX_RIGHT_HUD_UPGRADE_CAMEOS; i++ )
-		m_rightHUDUpgradeCameos[i];
 	m_rightHUDUnitSelectParent = NULL;
 	m_communicatorButton = NULL;
 	m_currentSelectedDrawable = NULL;
@@ -1493,6 +1492,8 @@ void ControlBar::update( void )
 			updateContextOCLTimer();
 			break;
 
+		default:
+			break;
 	}  // end switch
 
 
@@ -3131,7 +3132,7 @@ void ControlBar::initSpecialPowershortcutBar( Player *player)
 	parentName = layoutName;
 	parentName.concat(":ButtonParent%d");
 	m_currentlyUsedSpecialPowersButtons = MIN(pt->getSpecialPowerShortcutButtonCount(), MAX_SPECIAL_POWER_SHORTCUTS);
-	for( i = 0; i < m_currentlyUsedSpecialPowersButtons; i++ )
+	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; i++ )
 	{
 		windowName.format( tempName, i+1 );
 		id = TheNameKeyGenerator->nameToKey( windowName.str() );
@@ -3157,9 +3158,9 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 	Int i;
 	if(!player || !player->getPlayerTemplate() 
 			|| !player->isLocalPlayer() || m_currentlyUsedSpecialPowersButtons == 0
-			|| m_specialPowerShortcutButtons == NULL || m_specialPowerShortcutButtonParents == NULL)
+			)
 		return;
-	for( i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i )
+	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i )
 	{
 		if (m_specialPowerShortcutButtons[i])
 			m_specialPowerShortcutButtons[i]->winHide(TRUE);
@@ -3177,7 +3178,7 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 	// populate the button with commands defined
 	Int currentButton = 0;
 	const CommandButton *commandButton;
-	for( i = 0; i < m_currentlyUsedSpecialPowersButtons; i++ )
+	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; i++ )
 	{
 
 		// get command button
@@ -3286,7 +3287,7 @@ void ControlBar::populateSpecialPowerShortcut( Player *player)
 
 void ControlBar::updateSpecialPowerShortcut( void )
 {
-	if(!m_specialPowerShortcutParent || !m_specialPowerShortcutButtons 
+	if(!m_specialPowerShortcutParent
 	   || !ThePlayerList || !ThePlayerList->getLocalPlayer())
 		return;
 	if(ThePlayerList->getLocalPlayer()->findNaturalCommandCenter() && 
@@ -3392,7 +3393,7 @@ void ControlBar::animateSpecialPowerShortcut( Bool isOn )
 void ControlBar::showSpecialPowerShortcut( void )
 {
 	if(TheScriptEngine->isGameEnding() || !m_specialPowerShortcutParent 
-		||!m_specialPowerShortcutButtons || !ThePlayerList || !ThePlayerList->getLocalPlayer())
+		|| !ThePlayerList || !ThePlayerList->getLocalPlayer())
 		return;
 	Bool dontAnimate = TRUE;
 	for( Int i = 0; i < m_currentlyUsedSpecialPowersButtons; ++i )

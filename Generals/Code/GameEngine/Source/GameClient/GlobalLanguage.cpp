@@ -121,6 +121,7 @@ GlobalLanguage::GlobalLanguage()
 
 GlobalLanguage::~GlobalLanguage()
 {
+#ifdef _WIN32
 	StringListIt it = m_localFonts.begin();
 	while( it != m_localFonts.end())
 	{
@@ -129,6 +130,7 @@ GlobalLanguage::~GlobalLanguage()
 		//SendMessage( HWND_BROADCAST, WM_FONTCHANGE, 0, 0);
 		++it;
 	}
+#endif
 }
 
 void GlobalLanguage::init( void ) 
@@ -138,18 +140,25 @@ void GlobalLanguage::init( void )
 	AsciiString fname;
 	fname.format("Data\\%s\\Language.ini", GetRegistryLanguage().str());
 
-	OSVERSIONINFO	osvi;
-	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
 	//GS NOTE: Must call doesFileExist in either case so that NameKeyGenerator will stay in sync
 	AsciiString tempName;
 	tempName.format("Data\\%s\\Language9x.ini", GetRegistryLanguage().str());
 	bool isExist = TheFileSystem->doesFileExist(tempName.str());
+#ifdef _WIN32
+	OSVERSIONINFO osvi;
+	osvi.dwOSVersionInfoSize=sizeof(OSVERSIONINFO);
 	if (GetVersionEx(&osvi)  &&  osvi.dwPlatformId == VER_PLATFORM_WIN32_WINDOWS  && isExist)
 	{	//check if we're running Win9x variant since they may need different fonts
 		fname = tempName;
 	}
 
+#else
+	(void)isExist;
+#endif
+
+
 	ini.load( fname, INI_LOAD_OVERWRITE, NULL );
+#ifdef _WIN32
 	StringListIt it = m_localFonts.begin();
 	while( it != m_localFonts.end())
 	{
@@ -164,6 +173,7 @@ void GlobalLanguage::init( void )
 		}
 		++it;
 	}
+#endif
 
 	
 }
@@ -187,11 +197,24 @@ void GlobalLanguage::parseFontFileName( INI *ini, void * instance, void *store, 
 
 Int GlobalLanguage::adjustFontSize(Int theFontSize) 
 {
-	Real adjustFactor = TheGlobalData->m_xResolution/800.0f;
-	adjustFactor = 1.0f + (adjustFactor-1.0f) * m_resolutionFontSizeAdjustment;
-	if (adjustFactor<1.0f) adjustFactor = 1.0f;
-	if (adjustFactor>2.0f) adjustFactor = 2.0f;
-	Int pointSize = REAL_TO_INT_FLOOR(theFontSize*adjustFactor);
+	if (!TheGlobalData)
+		return theFontSize;
+
+	// Scale proportionally by vertical resolution (base 600px) so widescreen and
+	// ultrawide aspect ratios preserve crisp font proportions up to 4K/5K+.
+	Real adjustFactor = (TheGlobalData->m_yResolution > 0)
+		? (static_cast<Real>(TheGlobalData->m_yResolution) / 600.0f)
+		: 1.0f;
+
+	if (TheGlobalData->m_uiScale > 0.0f)
+	{
+		adjustFactor *= TheGlobalData->m_uiScale;
+	}
+
+	if (adjustFactor < 1.0f) adjustFactor = 1.0f;
+	if (adjustFactor > 6.0f) adjustFactor = 6.0f;
+
+	Int pointSize = REAL_TO_INT_FLOOR(theFontSize * adjustFactor + 0.0001f);
 	return pointSize;
 }
 

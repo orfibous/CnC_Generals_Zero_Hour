@@ -72,7 +72,8 @@ void WOLLadderScreenInit( WindowLayout *layout, void *userData )
 	//TheWebBrowser->createBrowserWindow("Westwood", windowLadder);
 	if (TheWebBrowser != NULL)
 	{
-		TheWebBrowser->createBrowserWindow("MessageBoard", windowLadder);
+		char tag[] = "MessageBoard";
+		TheWebBrowser->createBrowserWindow(tag, windowLadder);
 	}
 
 	// show menu

@@ -1312,6 +1312,8 @@ Bool Drawable::calcPhysicsXform(PhysicsXformInfo& info)
 					calcPhysicsXformThrust(locomotor, info);
 					hasPhysicsXform = true;
 					break;
+				default:
+					break;
 			}
 		}
 	}

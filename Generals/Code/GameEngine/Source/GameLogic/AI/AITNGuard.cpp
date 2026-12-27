@@ -157,7 +157,7 @@ AITNGuardMachine::AITNGuardMachine( Object *owner ) :
 	static const StateConditionInfo attackAggressors[] =
 	{
 		StateConditionInfo(hasAttackedMeAndICanReturnFire, AI_TN_GUARD_ATTACK_AGGRESSOR, NULL),
-		StateConditionInfo(NULL, NULL, NULL)	// keep last
+		StateConditionInfo(NULL, 0, NULL)	// keep last
 	};
 
 	// order matters: first state is the default state.
@@ -458,7 +458,7 @@ void AITNGuardOuterState::xfer( Xfer *xfer )
 /** Load post process */
 // ------------------------------------------------------------------------------------------------
 void AITNGuardOuterState::loadPostProcess( void )
-{						 AITNGuardOuterState
+{
 	onEnter();
 }  // end loadPostProcess
 

@@ -78,8 +78,8 @@ enum{
 const FieldParse ControlBarSchemeManager::m_controlBarSchemeFieldParseTable[] = 
 {
 
-	{ "ImagePart",						ControlBarSchemeManager::parseImagePart,			NULL, NULL },
-	{ "AnimatingPart",				ControlBarSchemeManager::parseAnimatingPart,	NULL, NULL },
+	{ "ImagePart",						ControlBarSchemeManager::parseImagePart,			NULL, 0 },
+	{ "AnimatingPart",				ControlBarSchemeManager::parseAnimatingPart,	NULL, 0 },
 	{ "ScreenCreationRes",		INI::parseICoord2D,						NULL, offsetof( ControlBarScheme, m_ScreenCreationRes ) },
 	{ "Side",									INI::parseAsciiString,				NULL, offsetof( ControlBarScheme, m_side ) },
 	{ "QueueButtonImage",			INI::parseMappedImage,				NULL, offsetof( ControlBarScheme, m_buttonQueueImage ) },
@@ -903,7 +903,7 @@ void ControlBarSchemeManager::parseAnimatingPart(INI *ini, void *instance, void*
       { "Animation",			INI::parseLookupList,			AnimTypeNames, offsetof( ControlBarSchemeAnimation, m_animType ) },
 			{ "Duration",				INI::parseDurationUnsignedInt,			NULL, offsetof( ControlBarSchemeAnimation, m_animDuration ) },
 			{ "FinalPos",				INI::parseICoord2D,			NULL, offsetof( ControlBarSchemeAnimation, m_finalPos ) },
-			{ "ImagePart",			ControlBarSchemeManager::parseAnimatingPartImage,	NULL, NULL },
+			{ "ImagePart",			ControlBarSchemeManager::parseAnimatingPartImage,	NULL, 0 },
 			{ NULL,							NULL,											NULL, 0 }  // keep this last
 		};
 	

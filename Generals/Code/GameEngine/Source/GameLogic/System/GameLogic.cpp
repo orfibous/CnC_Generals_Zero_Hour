@@ -99,11 +99,12 @@
 #include "Common/DataChunk.h"
 #include "GameLogic/Scripts.h"
 
+#include <cfenv>
+#include "GameNetwork/LANAPICallbacks.h"
+#include "GameNetwork/NetworkInterface.h"
 #include "GameNetwork/GameSpy/BuddyThread.h"
 #include "GameNetwork/GameSpy/PeerDefs.h"
 #include "GameNetwork/GameSpy/ThreadUtils.h"
-#include "GameNetwork/LANAPICallbacks.h"
-#include "GameNetwork/NetworkInterface.h"
 
 DECLARE_PERF_TIMER(SleepyMaintenance)
 
@@ -186,6 +187,7 @@ static Waypoint * findNamedWaypoint(AsciiString name)
 // ------------------------------------------------------------------------------------------------
 void setFPMode( void )
 {
+#ifdef _WIN32
   // Set floating point round mode to CHOP, which only comes
   // into play when precision is exceeded.  This is necessary
   // for the fast float to int routines used elsewhere in the
@@ -204,6 +206,9 @@ void setFPMode( void )
 	newVal = (newVal & ~_MCW_PC) | (_PC_24   & _MCW_PC);
 
 	_controlfp(newVal, _MCW_PC | _MCW_RC);
+#else
+	std::fesetround(FE_TONEAREST);
+#endif
 }
 
 // ------------------------------------------------------------------------------------------------
@@ -423,7 +428,7 @@ void GameLogic::reset( void )
 
 	// set the hash to be rather large. We need to optimize this value later.
 	m_objHash.clear();
-	m_objHash.resize(OBJ_HASH_SIZE);
+	m_objHash.rehash(OBJ_HASH_SIZE);
 	m_gamePaused = FALSE;
 	m_inputEnabledMemory = TRUE;
 	m_mouseVisibleMemory = TRUE;
@@ -969,8 +974,8 @@ void GameLogic::startNewGame( Bool saveGame )
 {
 
 	#ifdef DUMP_PERF_STATS
-	__int64 startTime64;
-	__int64 endTime64,freq64;
+	Int64 startTime64;
+	Int64 endTime64,freq64;
 	GetPrecisionTimerTicksPerSec(&freq64);
 	GetPrecisionTimer(&startTime64);
 	#endif
@@ -2079,7 +2084,8 @@ void GameLogic::loadMapINI( AsciiString mapName )
 	}
 
 	char filename[_MAX_PATH];
-	char fullFledgeFilename[_MAX_PATH];
+	// Leave room for the longest appended filename and its separator.
+	char fullFledgeFilename[_MAX_PATH + sizeof("\\AssetUsage.txt")];
 
 	memset(filename, 0, _MAX_PATH);
 	strcpy(filename, mapName.str());
@@ -2280,7 +2286,7 @@ void GameLogic::processCommandList( CommandList *list )
 				DEBUG_LOG(("CRC from player %d (%ls) = %X\n", crcIt->first,
 					player?player->getPlayerDisplayName().str():L"<NONE>", crcIt->second));
 			}
-#endif DEBUG_LOGGING
+#endif // DEBUG_LOGGING
 			TheNetwork->setSawCRCMismatch();
 		}
 	}
@@ -2753,8 +2759,8 @@ static void unitTimings(void)
 
 	const Int FACTOR = 5; // run at TIME_FRAMES/FACTOR so we dont' die of boredom.  jba.
 
-	static __int64 startTime64;
-	static __int64 endTime64,freq64;
+	static Int64 startTime64;
+	static Int64 endTime64,freq64;
 	static int drawCallTotal;
 	static enum { LOGIC, NO_PARTICLES, NO_SPAWN, ALL} mode;
 	static double timeAll, timeAllNoAnim, timeNoPart, timeNoSpawn, timeLogic, timeLogicNoAnim;
@@ -3034,10 +3040,10 @@ DECLARE_PERF_TIMER(GameLogic_update_normal)
 DECLARE_PERF_TIMER(GameLogic_update_sleepy)
 
 #ifdef DUMP_PERF_STATS
-extern __int64 Total_Get_Texture_Time;
-extern __int64 Total_Get_HAnim_Time;
-extern __int64 Total_Create_Render_Obj_Time;
-extern __int64 Total_Load_3D_Assets;
+extern Int64 Total_Get_Texture_Time;
+extern Int64 Total_Get_HAnim_Time;
+extern Int64 Total_Create_Render_Obj_Time;
+extern Int64 Total_Load_3D_Assets;
 #endif
 
 // ------------------------------------------------------------------------------------------------
@@ -3069,7 +3075,7 @@ void GameLogic::update( void )
 
 	#ifdef DUMP_PERF_STATS
 		char Buf[1024];
-		__int64 freq64;
+		Int64 freq64;
 		GetPrecisionTimerTicksPerSec(&freq64);
 
 		sprintf(Buf,"Texture=%f, Anim=%f, CreateRobj=%f, Load3DAssets=%f\n",

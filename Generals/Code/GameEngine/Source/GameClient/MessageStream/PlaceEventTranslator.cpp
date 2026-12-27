@@ -312,6 +312,8 @@ GameMessageDisposition PlaceEventTranslator::translateGameMessage(const GameMess
 			}  
 			break;
 		}
+		default:
+			break;
 	}  
 
 	return disp;

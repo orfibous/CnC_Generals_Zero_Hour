@@ -142,6 +142,8 @@ void DeployStyleAIUpdate::aiDoCommand( const AICommandParms* parms )
 				m_isAttackPosition = TRUE;
 				m_position.set( &parms->m_pos );
 				break;
+			default:
+				break;
 		}
 	}
 	else

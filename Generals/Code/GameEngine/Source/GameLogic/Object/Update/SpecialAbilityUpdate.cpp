@@ -249,6 +249,8 @@ UpdateSleepTime SpecialAbilityUpdate::update( void )
 				shouldAbort = TRUE;
 			else switch (data->m_specialPowerTemplate->getSpecialPowerType())
 			{
+				default:
+					break;
 				case SPECIAL_INFANTRY_CAPTURE_BUILDING:	
 				case SPECIAL_BLACKLOTUS_CAPTURE_BUILDING:
 				case SPECIAL_HACKER_DISABLE_BUILDING:
@@ -258,6 +260,7 @@ UpdateSleepTime SpecialAbilityUpdate::update( void )
 						shouldAbort = TRUE;
 					}
 					break;
+
 			}
 
 		}
@@ -663,6 +666,9 @@ void SpecialAbilityUpdate::startPacking(Bool success)
 		AudioEventRTS event;
 		switch( data->m_specialPowerTemplate->getSpecialPowerType() )
 		{
+			default:
+				event = *getObject()->getTemplate()->getVoiceTaskComplete();
+				break;
 			//case SPECIAL_HACKER_DISABLE_BUILDING:// Awaiting Mical's new sound
 			//	event = *getObject()->getTemplate()->getPerUnitSound( "VoiceDisableBuildingComplete" );
 			//	break;
@@ -675,9 +681,7 @@ void SpecialAbilityUpdate::startPacking(Bool success)
 			case SPECIAL_BLACKLOTUS_STEAL_CASH_HACK:
 				event = *getObject()->getTemplate()->getPerUnitSound( "VoiceStealCashComplete" );
 				break;
-			default:
-				event = *getObject()->getTemplate()->getVoiceTaskComplete();
-				break;
+
 		}
 
 		event.setObjectID(getObject()->getID());
@@ -890,6 +894,8 @@ void SpecialAbilityUpdate::startPreparation()
 
 	switch( spTemplate->getSpecialPowerType() )
 	{
+		default:
+			break;
 		case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
 		{
 			Object *target = TheGameLogic->findObjectByID( m_targetID );
@@ -966,6 +972,7 @@ void SpecialAbilityUpdate::startPreparation()
 			}
 			break;
 		}
+
 	}
 
 	//Trigger the reset timer on the special power because we're officially starting it now!
@@ -1048,6 +1055,8 @@ Bool SpecialAbilityUpdate::continuePreparation()
 
 	switch( spTemplate->getSpecialPowerType() )
 	{
+		default:
+			break;
 		case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
 		case SPECIAL_BLACKLOTUS_DISABLE_VEHICLE_HACK:
 		{
@@ -1141,6 +1150,7 @@ Bool SpecialAbilityUpdate::continuePreparation()
 				spmInterface->startPowerRecharge();
 			}
 			break;
+
 	}
 	return true;
 }
@@ -1183,6 +1193,8 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 
 	switch( spTemplate->getSpecialPowerType() )
 	{
+		default:
+			break;
 		case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
 		{
 			Object *target = TheGameLogic->findObjectByID( m_targetID );
@@ -1452,6 +1464,7 @@ void SpecialAbilityUpdate::triggerAbilityEffect()
 
 			break;
 		}
+
 	}
 
 	if( data->m_loseStealthOnTrigger && okToLoseStealth)
@@ -1536,6 +1549,8 @@ void SpecialAbilityUpdate::killSpecialObjects()
 
 	switch( spTemplate->getSpecialPowerType() )
 	{
+		default:
+			break;
 		case SPECIAL_MISSILE_DEFENDER_LASER_GUIDED_MISSILES:
 			//The instant we remove the laser, reset the weaponset!
 			Object *object = getObject();
@@ -1546,6 +1561,7 @@ void SpecialAbilityUpdate::killSpecialObjects()
 				object->setWeaponLock( PRIMARY_WEAPON, LOCKED_TEMPORARILY );
 			}
 			break;
+
 	}
 
 }
@@ -1795,6 +1811,8 @@ void SpecialAbilityUpdate::endPreparation()
 	const SpecialPowerTemplate *spTemplate = data->m_specialPowerTemplate;
 	switch( spTemplate->getSpecialPowerType() )
 	{
+		default:
+			break;
 		case SPECIAL_TANKHUNTER_TNT_ATTACK:
 		case SPECIAL_TIMED_CHARGES:
 		case SPECIAL_REMOTE_CHARGES:
@@ -1811,6 +1829,7 @@ void SpecialAbilityUpdate::endPreparation()
 		case SPECIAL_INFANTRY_CAPTURE_BUILDING:	
 			killSpecialObjects();
 			break;
+
 
 	}
 }

@@ -866,6 +866,8 @@ const Image* ControlBar::calculateVeterancyOverlayForThing( const ThingTemplate 
 			return m_rankEliteIcon;
 		case LEVEL_HEROIC:
 			return m_rankHeroicIcon;
+		default:
+			break;
 	}
 	return NULL;;
 }
@@ -888,6 +890,8 @@ const Image* ControlBar::calculateVeterancyOverlayForObject( const Object *obj )
 			return m_rankEliteIcon;
 		case LEVEL_HEROIC:
 			return m_rankHeroicIcon;
+		default:
+			break;
 	}
 	return NULL;;
 }
@@ -1370,6 +1374,8 @@ CommandAvailability ControlBar::getCommandAvailability( const CommandButton *com
 			}
 			return COMMAND_AVAILABLE;
 		}
+		default:
+			break;
 	}
 	
 	// all is well with the command

@@ -84,13 +84,13 @@ UpdateSleepTime DelayedWeaponSetUpgradeUpdate::update( void )
 
 Bool DelayedWeaponSetUpgradeUpdate::isTriggeredBy( Int64 potentialMask )
 {
-	potentialMask;
+
 	return FALSE;
 }
 
 void DelayedWeaponSetUpgradeUpdate::setDelay( UnsignedInt startingDelay )
 {
-	startingDelay;
+
 }
 
 // ------------------------------------------------------------------------------------------------

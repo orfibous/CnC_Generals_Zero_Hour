@@ -63,8 +63,8 @@
 const FieldParse ShellMenuSchemeManager::m_shellMenuSchemeFieldParseTable[] = 
 {
 
-	{ "ImagePart",						ShellMenuSchemeManager::parseImagePart,			NULL, NULL },
-	{ "LinePart",							ShellMenuSchemeManager::parseLinePart,	NULL, NULL },
+	{ "ImagePart",						ShellMenuSchemeManager::parseImagePart,			NULL, 0 },
+	{ "LinePart",							ShellMenuSchemeManager::parseLinePart,	NULL, 0 },
 	{ NULL,										NULL,													NULL, 0 }  // keep this last
 
 };

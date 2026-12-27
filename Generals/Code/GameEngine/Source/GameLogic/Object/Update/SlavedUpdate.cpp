@@ -468,6 +468,8 @@ void SlavedUpdate::doRepairLogic()
 					setRepairState( REPAIRSTATE_READY );
 				}
 				break;
+			default:
+				break;
 		}
 	}
 	else
@@ -662,6 +664,8 @@ void SlavedUpdate::setRepairState( RepairStates repairState )
 			}
 			break;
 		}
+		default:
+			break;
 	}
 }
 

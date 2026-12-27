@@ -2819,6 +2819,8 @@ void Object::onVeterancyLevelChanged( VeterancyLevel oldLevel, VeterancyLevel ne
 			clearWeaponBonusCondition(WEAPONBONUSCONDITION_ELITE);
 			setWeaponBonusCondition(WEAPONBONUSCONDITION_HERO);
 			break;
+		default:
+			break;
 	}
 
 	if( doAnimation && TheGameLogic->getDrawIconUI() )

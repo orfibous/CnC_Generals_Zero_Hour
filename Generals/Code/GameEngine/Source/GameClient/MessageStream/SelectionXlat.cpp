@@ -1210,6 +1210,8 @@ GameMessageDisposition SelectionTranslator::translateGameMessage(const GameMessa
 			break;
 		}
 #endif
+		default:
+			break;
 	}
 
 	return disp;

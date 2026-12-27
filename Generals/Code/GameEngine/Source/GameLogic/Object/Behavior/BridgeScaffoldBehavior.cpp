@@ -101,6 +101,8 @@ void BridgeScaffoldBehavior::setMotion( ScaffoldTargetMotion targetMotion )
 			m_targetPos = m_createPos;
 			break;
 
+		default:
+			break;
 	}  // end switch
 
 }  // end setMotion
@@ -192,6 +194,8 @@ UpdateSleepTime BridgeScaffoldBehavior::update( void )
 			end = &m_riseToPos;
 			break;
 
+		default:
+			break;
 	}  // end switch
 
 	// adjust speed so it's slower at the end of motion
@@ -260,6 +264,8 @@ UpdateSleepTime BridgeScaffoldBehavior::update( void )
 
 			}  // end case
 
+			default:
+				break;
 		}  // end switch
 
 	}  // end if

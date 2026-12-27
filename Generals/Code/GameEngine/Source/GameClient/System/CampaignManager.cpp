@@ -64,7 +64,7 @@ CampaignManager *TheCampaignManager = NULL;
 const FieldParse CampaignManager::m_campaignFieldParseTable[] = 
 {
 
-	{ "Mission",						CampaignManager::parseMissionPart,	NULL, NULL },
+	{ "Mission",						CampaignManager::parseMissionPart,	NULL, 0 },
 	{ "FirstMission",				INI::parseAsciiString,							NULL,	offsetof( Campaign, m_firstMission )  },
 	{ "CampaignNameLabel",	INI::parseAsciiString,							NULL, offsetof( Campaign, m_campaignNameLabel ) },
 	{ "FinalVictoryMovie",	INI::parseAsciiString,							NULL, offsetof( Campaign, m_finalMovieName ) },

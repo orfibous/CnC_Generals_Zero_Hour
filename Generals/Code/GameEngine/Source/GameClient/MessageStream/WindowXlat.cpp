@@ -146,6 +146,8 @@ static GameWindowMessage rawMouseToWindowMessage( const GameMessage *msg )
 				gwm = GWM_WHEEL_DOWN;
 			break;
 
+		default:
+			break;
 	}  // end switch
 
 	return gwm;

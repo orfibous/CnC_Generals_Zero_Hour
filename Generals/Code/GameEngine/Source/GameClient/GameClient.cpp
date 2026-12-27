@@ -431,7 +431,7 @@ void GameClient::reset( void )
 {
 	Drawable *draw, *nextDraw;
 	m_drawableHash.clear();
-	m_drawableHash.resize(DRAWABLE_HASH_SIZE);
+	m_drawableHash.rehash(DRAWABLE_HASH_SIZE);
 	
 	// need to reset the in game UI to clear drawables before they are destroyed
 	TheInGameUI->reset();
@@ -1012,8 +1012,10 @@ void GameClient::allocateShadows(void)
 void GameClient::preloadAssets( TimeOfDay timeOfDay )
 {
 
+#ifdef _WIN32
 	MEMORYSTATUS before, after;
 	GlobalMemoryStatus(&before);
+#endif
 
 	// first, for every drawable in the map load the assets for all states we care about
 	Drawable *draw;
@@ -1049,6 +1051,7 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		}  // end if
 
 	}  // end for
+#ifdef _WIN32
 	GlobalMemoryStatus(&after);
 
 	DEBUG_LOG(("Preloading memory dwAvailPageFile %d --> %d : %d\n",
@@ -1057,6 +1060,7 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		before.dwAvailPhys, after.dwAvailPhys, before.dwAvailPhys - after.dwAvailPhys));
 	DEBUG_LOG(("Preloading memory dwAvailVirtual  %d --> %d : %d\n",
 		before.dwAvailVirtual, after.dwAvailVirtual, before.dwAvailVirtual - after.dwAvailVirtual));
+#endif
 	/*
 	DEBUG_LOG(("Preloading memory dwLength        %d --> %d : %d\n",
 		before.dwLength, after.dwLength, before.dwLength - after.dwLength));
@@ -1070,26 +1074,35 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		before.dwTotalVirtual , after.dwTotalVirtual, before.dwTotalVirtual - after.dwTotalVirtual));
 	*/
 
+#ifdef _WIN32
 	GlobalMemoryStatus(&before);
+#endif
 	extern std::vector<AsciiString>	debrisModelNamesGlobalHack;
-	for (Int i=0; i<debrisModelNamesGlobalHack.size(); ++i)
+	for (size_t i=0; i<debrisModelNamesGlobalHack.size(); ++i)
 	{
 		TheDisplay->preloadModelAssets(debrisModelNamesGlobalHack[i]);
 	}
+#ifdef _WIN32
 	GlobalMemoryStatus(&after);
+#endif
 	debrisModelNamesGlobalHack.clear();
 
+#ifdef _WIN32
 	DEBUG_LOG(("Preloading memory dwAvailPageFile %d --> %d : %d\n",
 		before.dwAvailPageFile, after.dwAvailPageFile, before.dwAvailPageFile - after.dwAvailPageFile));
 	DEBUG_LOG(("Preloading memory dwAvailPhys     %d --> %d : %d\n",
 		before.dwAvailPhys, after.dwAvailPhys, before.dwAvailPhys - after.dwAvailPhys));
 	DEBUG_LOG(("Preloading memory dwAvailVirtual  %d --> %d : %d\n",
 		before.dwAvailVirtual, after.dwAvailVirtual, before.dwAvailVirtual - after.dwAvailVirtual));
+#endif
 
 	TheControlBar->preloadAssets( timeOfDay );
 
+#ifdef _WIN32
 	GlobalMemoryStatus(&before);
+#endif
 	TheParticleSystemManager->preloadAssets( timeOfDay );
+#ifdef _WIN32
 	GlobalMemoryStatus(&after);
 
 	DEBUG_LOG(("Preloading memory dwAvailPageFile %d --> %d : %d\n",
@@ -1098,8 +1111,9 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		before.dwAvailPhys, after.dwAvailPhys, before.dwAvailPhys - after.dwAvailPhys));
 	DEBUG_LOG(("Preloading memory dwAvailVirtual  %d --> %d : %d\n",
 		before.dwAvailVirtual, after.dwAvailVirtual, before.dwAvailVirtual - after.dwAvailVirtual));
+#endif
 
-	char *textureNames[] = {
+	const char *textureNames[] = {
 		"ptspruce01.tga",
 		"exrktflame.tga",
 		"cvlimo3_d2.tga",
@@ -1141,9 +1155,12 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		""
 	};
 
+#ifdef _WIN32
 	GlobalMemoryStatus(&before);
-	for (i=0; *textureNames[i]; ++i)
+#endif
+	for (Int i=0; *textureNames[i]; ++i)
 		TheDisplay->preloadTextureAssets(textureNames[i]);
+#ifdef _WIN32
 	GlobalMemoryStatus(&after);
 
 	DEBUG_LOG(("Preloading memory dwAvailPageFile %d --> %d : %d\n",
@@ -1152,6 +1169,7 @@ void GameClient::preloadAssets( TimeOfDay timeOfDay )
 		before.dwAvailPhys, after.dwAvailPhys, before.dwAvailPhys - after.dwAvailPhys));
 	DEBUG_LOG(("Preloading memory dwAvailVirtual  %d --> %d : %d\n",
 		before.dwAvailVirtual, after.dwAvailVirtual, before.dwAvailVirtual - after.dwAvailVirtual));
+#endif
 
 //	preloadTextureNamesGlobalHack2 = preloadTextureNamesGlobalHack;
 //	preloadTextureNamesGlobalHack.clear();

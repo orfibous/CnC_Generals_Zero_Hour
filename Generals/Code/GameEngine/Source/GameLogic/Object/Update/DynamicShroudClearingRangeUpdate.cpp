@@ -266,6 +266,8 @@ UpdateSleepTime DynamicShroudClearingRangeUpdate::update( void )
 			break;
 		}
 
+		default:
+			break;
 	}
 
 	if ( m_stateCountDown > 0 ) m_stateCountDown --;// it is important that this gets called every frame without sleeping

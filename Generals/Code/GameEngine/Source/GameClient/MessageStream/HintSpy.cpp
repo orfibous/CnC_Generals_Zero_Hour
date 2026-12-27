@@ -134,6 +134,8 @@ GameMessageDisposition HintSpyTranslator::translateGameMessage(const GameMessage
 			TheInGameUI->createGarrisonHint( msg );
 			break;
 
+		default:
+			break;
 	}	
 	return disp;
 }

@@ -55,6 +55,8 @@
 #include "Common/GlobalData.h"
 #include "Common/file.h"
 #include "Common/FileSystem.h"
+#include "Common/UnicodeWire.h"
+#include <vector>
 
 
 #ifdef _INTERNAL
@@ -257,6 +259,7 @@ GameTextManager::GameTextManager()
 #endif
 	m_mapStringInfo(NULL),
 	m_mapStringLUT(NULL),
+	m_mapTextCount(0),
 	m_failed(L"***FATAL*** String Manager failed to initilaize properly")
 {
 	// Added By Sadullah Nader
@@ -322,7 +325,7 @@ void GameTextManager::init( void )
 		return;
 	}
 
-	if( (m_textCount == 0) )
+	if( m_textCount == 0 )
 	{
 		return;
 	}
@@ -370,10 +373,12 @@ void GameTextManager::init( void )
 	qsort( m_stringLUT, m_textCount, sizeof(StringLookUp), compareLUT  );
 
 	UnicodeString ourName = fetch("GUI:Command&ConquerGenerals");
+#ifdef _WIN32
 	extern HWND ApplicationHWnd;  ///< our application window handle
 	if (ApplicationHWnd) {
 		::SetWindowTextW(ApplicationHWnd, ourName.str());
 	}
+#endif
 
 }
 
@@ -432,6 +437,7 @@ void GameTextManager::reset( void )
 		delete [] m_mapStringLUT;
 		m_mapStringLUT = NULL;
 	}
+	m_mapTextCount = 0;
 }
 
 
@@ -493,7 +499,7 @@ void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
 
 	ptr = first = buffer;
 
-	while ( (ch = *first) != 0 && iswspace ( ch ))
+	while ( (ch = *first) != 0 && iswspace ( static_cast<unsigned char>(ch) ))
 	{
 			first++;
 	}
@@ -502,7 +508,7 @@ void GameTextManager::removeLeadingAndTrailing ( Char *buffer )
 
 	ptr -= 2;;
 
-	while ( (ptr > buffer) && (ch = *ptr) != 0 && iswspace ( ch ) )
+	while ( (ptr > buffer) && (ch = *ptr) != 0 && iswspace ( static_cast<unsigned char>(ch) ) )
 	{
 		ptr--;
 	}
@@ -571,7 +577,7 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 			slash = FALSE;
 		}
 
-		if ( iswspace ( ch ))
+		if ( iswspace ( static_cast<unsigned char>(ch) ))
 		{
 			ch = ' ';
 		}
@@ -608,7 +614,7 @@ void GameTextManager::readToEndOfQuote( File *file, Char *in, Char *out, Char *w
 		{
 
 			case 0:
-				if ( iswspace ( ch ) || ch == '=' )
+				if ( iswspace ( static_cast<unsigned char>(ch) ) || ch == '=' )
 				{
 					break;
 				}
@@ -914,10 +920,12 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 	if (  file->read ( &header, sizeof ( CSFHeader)) != sizeof ( CSFHeader) )
 	{
+		file->close();
+		file = NULL;
 		return FALSE;
 	}
 
-	while( file->read ( &id, sizeof (id)) == sizeof ( id) )
+	while( listCount < m_textCount && file->read ( &id, sizeof (id)) == sizeof ( id) )
 	{
 		Int num;
 		Int num_strings;
@@ -927,13 +935,27 @@ Bool GameTextManager::parseCSF( const Char *filename )
 			goto quit;
 		}
 
-		file->read ( &num_strings, sizeof ( Int ));
+		if ( file->read ( &num_strings, sizeof ( Int )) != sizeof ( Int ) )
+		{
+			goto quit;
+		}
 
-		file->read ( &len, sizeof ( Int ) );
+		if ( file->read ( &len, sizeof ( Int ) ) != sizeof ( Int ) )
+		{
+			goto quit;
+		}
+
+		if ( len < 0 || len >= MAX_UITEXT_LENGTH )
+		{
+			goto quit;
+		}
 
 		if ( len )
 		{
-			file->read ( m_buffer, len );
+			if ( file->read ( m_buffer, len ) != len )
+			{
+				goto quit;
+			}
 		}
 
 		m_buffer[len] = 0;
@@ -950,47 +972,69 @@ Bool GameTextManager::parseCSF( const Char *filename )
 
 		while ( num < num_strings )
 		{
-		 	file->read ( &id, sizeof ( Int ) );
+			if ( file->read ( &id, sizeof ( Int ) ) != sizeof ( Int ) )
+			{
+				goto quit;
+			}
 
 			if ( id != CSF_STRING && id != CSF_STRINGWITHWAVE )
 			{
 				goto quit;
 			}
 
-		 	file->read ( &len, sizeof ( Int ) );
+			if ( file->read ( &len, sizeof ( Int ) ) != sizeof ( Int ) || len < 0 )
+			{
+				goto quit;
+			}
 
+			// .csf stores bitwise-inverted UTF-16LE 16-bit code units on disk,
+			// whereas Linux WideChar is 32-bit wchar_t. Read exact 2-byte units.
+			std::vector<UnsignedShort> rawUnits;
 			if ( len )
 			{
-				file->read ( m_tbuffer, len*sizeof(WideChar) );
+				rawUnits.resize( static_cast<size_t>(len) );
+				const Int byteCount = len * static_cast<Int>(sizeof(UnsignedShort));
+				if ( file->read ( rawUnits.data(), byteCount ) != byteCount )
+				{
+					goto quit;
+				}
 			}
 
 			if ( num == 0 )
 			{
 				// only use the first string found
-				m_tbuffer[len] = 0;
-				
+				if ( len > 0 )
 				{
-					WideChar *ptr;
-				
-					ptr = m_tbuffer;
-				
-					while ( *ptr )
+					std::vector<uint8_t> utf16le( static_cast<size_t>(len) * 2 );
+					for ( Int idx = 0; idx < len; ++idx )
 					{
-						*ptr = ~*ptr;
-						ptr++;
+						const UnsignedShort decodedUnit = static_cast<UnsignedShort>(~rawUnits[idx]);
+						utf16le[static_cast<size_t>(idx) * 2]     = static_cast<uint8_t>(decodedUnit & 0xFFu);
+						utf16le[static_cast<size_t>(idx) * 2 + 1] = static_cast<uint8_t>((decodedUnit >> 8) & 0xFFu);
 					}
+					std::wstring decoded = UnicodeWire::decode( utf16le.data(), utf16le.size() );
+					decoded.push_back( L'\0' );
+					stripSpaces ( &decoded[0] );
+					m_stringInfo[listCount].text = decoded.c_str();
 				}
-				
-				stripSpaces ( m_tbuffer );
-				m_stringInfo[listCount].text = m_tbuffer;
+				else
+				{
+					m_stringInfo[listCount].text.clear();
+				}
 			}
 
 			if ( id == CSF_STRINGWITHWAVE )
 			{
-			 	file->read ( &len, sizeof ( Int ) );
+				if ( file->read ( &len, sizeof ( Int ) ) != sizeof ( Int ) || len < 0 || len >= MAX_UITEXT_LENGTH )
+				{
+					goto quit;
+				}
 				if ( len )
 				{
-					file->read ( m_buffer, len );
+					if ( file->read ( m_buffer, len ) != len )
+					{
+						goto quit;
+					}
 				}
 				m_buffer[len] = 0;
 
@@ -1045,7 +1089,7 @@ Bool GameTextManager::parseStringFile( const char *filename )
 
 		removeLeadingAndTrailing ( m_buffer );
 
-		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
+		if( (m_buffer[0] == '/' && m_buffer[1] == '/') || !m_buffer[0])			//	// comment or empty line
 			continue;
 
 		// make sure label is unique
@@ -1176,7 +1220,7 @@ Bool GameTextManager::parseMapStringFile( const char *filename )
 
 		removeLeadingAndTrailing ( m_buffer );
 
-		if( ( *(unsigned short *)m_buffer == 0x2F2F) || !m_buffer[0])			//	0x2F2F is Hex for //
+		if( (m_buffer[0] == '/' && m_buffer[1] == '/') || !m_buffer[0])			//	// comment or empty line
 			continue;
 
 		// make sure label is unique
@@ -1293,7 +1337,7 @@ UnicodeString GameTextManager::fetch( const Char *label, Bool *exists )
 
 		// See if we already have the missing string
 		UnicodeString missingString;
-		missingString.format(L"MISSING: '%hs'", label);
+		missingString.format(L"MISSING: '%S'", label);
 
 		NoString *noString = m_noStringList;
 
@@ -1362,6 +1406,11 @@ Bool	GameTextManager::readLine( char *buffer, Int max, File *file )
 	while ( max && file->read( buffer, 1 ) == 1 )
 	{
 		ok = TRUE;
+
+		if ( *buffer == '\r' )
+		{
+			continue;
+		}
 
 		if ( *buffer == '\n' )
 		{

@@ -630,10 +630,14 @@ void deleteReplay( void )
 	filename.concat(translate);
 	if(DeleteFile(filename.str()) == 0)
 	{
+		UnicodeString errorStr;
+#ifdef _WIN32
 		char buffer[1024];
 		FormatMessage ( FORMAT_MESSAGE_FROM_SYSTEM, NULL, GetLastError(), 0, buffer, sizeof(buffer), NULL);
-		UnicodeString errorStr;
 		translate.set(buffer);
+#else
+		translate.set(strerror(errno));
+#endif
 		errorStr.translate(translate);
 		MessageBoxOk(TheGameText->fetch("GUI:Error"),errorStr, NULL);
 	}
@@ -658,20 +662,31 @@ void copyReplay( void )
 	translate.translate(GetReplayFilenameFromListbox(listboxReplayFiles, selected));
 	filename.concat(translate);
 	
+	AsciiString newFilename;
+#ifdef _WIN32
 	char path[1024];
 	LPITEMIDLIST pidl;
 	SHGetSpecialFolderLocation(NULL, CSIDL_DESKTOPDIRECTORY, &pidl);
 	SHGetPathFromIDList(pidl,path);
-	AsciiString newFilename;
 	newFilename.set(path);
 	newFilename.concat("\\");
+#else
+	const char *home = getenv("HOME");
+	newFilename.set(home ? home : "/tmp");
+	newFilename.concat("/Desktop/");
+#endif
 	newFilename.concat(translate);
 	if(CopyFile(filename.str(),newFilename.str(), FALSE) == 0)
 	{
+		UnicodeString errorStr;
+#ifdef _WIN32
 		wchar_t buffer[1024];
 		FormatMessageW( FORMAT_MESSAGE_FROM_SYSTEM, NULL, GetLastError(), 0, buffer, sizeof(buffer), NULL);
-		UnicodeString errorStr;
 		errorStr.set(buffer);
+#else
+		AsciiString errAscii(strerror(errno));
+		errorStr.translate(errAscii);
+#endif
 		errorStr.trim();
 		MessageBoxOk(TheGameText->fetch("GUI:Error"),errorStr, NULL);
 	}

@@ -47,8 +47,10 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
-#include "Windows.h"
-#include "mbstring.h"
+#ifdef _WIN32
+#include <windows.h>
+#include <mbstring.h>
+#endif
 
 #include "Common/Debug.h"
 #include "Common/Language.h"
@@ -72,8 +74,10 @@
 //         Externals                                                     
 //----------------------------------------------------------------------------
 
+#ifdef _WIN32
 extern HWND ApplicationHWnd;  ///< our application window handle
 extern Int	IMECandidateWindowLineSpacing;
+#endif
 
 //----------------------------------------------------------------------------
 //         Defines                                                         
@@ -90,6 +94,7 @@ extern Int	IMECandidateWindowLineSpacing;
 // IMEManager 
 //===============================
 
+#ifdef _WIN32
 class IMEManager : public IMEManagerInterface
 {
 
@@ -1612,4 +1617,71 @@ void IMEManager::updateStatusWindow( void )
 {
 
 }
+
+#else // !_WIN32
+
+// Linux no-op IMEManager stub (ready for SDL text input in Phase 4).
+class IMEManager : public IMEManagerInterface
+{
+public:
+	IMEManager()
+		: m_result(0)
+		, m_window(NULL)
+		, m_disabled(0)
+	{}
+	virtual ~IMEManager()
+	{
+		detatch();
+	}
+
+	virtual void init( void )
+	{
+		m_window = NULL;
+		m_disabled = 0;
+		m_result = 0;
+	}
+	virtual void reset( void ) {}
+	virtual void update( void ) {}
+
+	virtual void attach( GameWindow *window ) { m_window = window; }
+	virtual void detatch( void ) { m_window = NULL; }
+	virtual void enable( void )
+	{
+		if ( --m_disabled < 0 )
+		{
+			m_disabled = 0;
+		}
+	}
+	virtual void disable( void ) { m_disabled++; }
+	virtual Bool isEnabled( void ) { return m_disabled == 0; }
+	virtual Bool isAttachedTo( GameWindow *window ) { return m_window == window; }
+	virtual GameWindow *getWindow( void ) { return m_window; }
+	virtual Bool isComposing( void ) { return FALSE; }
+	virtual void getCompositionString( UnicodeString &string ) { string.clear(); }
+	virtual Int getCompositionCursorPosition( void ) { return 0; }
+	virtual Int getIndexBase( void ) { return 1; }
+
+	virtual Int getCandidateCount( void ) { return 0; }
+	virtual UnicodeString *getCandidate( Int ) { return &UnicodeString::TheEmptyString; }
+	virtual Int getSelectedCandidateIndex( void ) { return 0; }
+	virtual Int getCandidatePageSize( void ) { return 0; }
+	virtual Int getCandidatePageStart( void ) { return 0; }
+
+	virtual Bool serviceIMEMessage( void *, UnsignedInt, Int, Int ) { return FALSE; }
+	virtual Int result( void ) { return m_result; }
+
+protected:
+	Int m_result;
+	GameWindow *m_window;
+	Int m_disabled;
+};
+
+IMEManagerInterface *TheIMEManager = NULL;
+
+IMEManagerInterface *CreateIMEManagerInterface( void )
+{
+	return NEW IMEManager;
+}
+
+#endif // _WIN32
 

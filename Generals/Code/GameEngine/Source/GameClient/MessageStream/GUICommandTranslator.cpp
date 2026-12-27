@@ -54,7 +54,7 @@
 #endif
 
 // PRIVATE ////////////////////////////////////////////////////////////////////////////////////////
-static enum CommandStatus
+enum CommandStatus
 {
 	COMMAND_INCOMPLETE = 0,
 	COMMAND_COMPLETE
@@ -485,6 +485,8 @@ GameMessageDisposition GUICommandTranslator::translateGameMessage(const GameMess
 
 					}  // end set rally point
 
+					default:
+						break;
 				}  // end switch
 
 				// used the input
@@ -499,6 +501,8 @@ GameMessageDisposition GUICommandTranslator::translateGameMessage(const GameMess
 
 		}  // end left mouse up
 
+		default:
+			break;
 	}  // end switch 
 
 	// If we're destroying the message, it means we used it. Therefore, destroy the current

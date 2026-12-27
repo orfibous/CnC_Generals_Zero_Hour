@@ -1,5 +1,5 @@
 # GameLogic runtime sources from GameEngine.dsp; retain the legacy project unchanged.
-add_library(${prefix}_gameengine_logic STATIC
+set(gameengine_logic_sources
     "${code_dir}/GameEngine/Source/GameLogic/AI/AI.cpp"
     "${code_dir}/GameEngine/Source/GameLogic/AI/AIDock.cpp"
     "${code_dir}/GameEngine/Source/GameLogic/AI/AIGroup.cpp"
@@ -260,6 +260,51 @@ add_library(${prefix}_gameengine_logic STATIC
     "${code_dir}/GameEngine/Source/GameLogic/ScriptEngine/VictoryConditions.cpp"
     "${code_dir}/GameEngine/Source/GameLogic/Object/Update/LaserUpdate.cpp"
 )
+if(prefix STREQUAL "gen")
+    # Expansion-only sources absent from Base Generals GameEngine.dsp.
+    list(REMOVE_ITEM gameengine_logic_sources
+        "${code_dir}/GameEngine/Source/GameLogic/AI/AIGuardRetaliate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/BattleBusSlowDeathBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/BunkerBusterBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/CountermeasuresBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/FlightDeckBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/GrantStealthBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Behavior/NeutonBlastBehavior.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Body/UndeadBody.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageCommandCenterCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageFakeBuilding.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageInternetCenterCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageMilitaryFactoryCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotagePowerPlantCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSuperweaponCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSupplyCenterCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Collide/CrateCollide/SabotageSupplyDropzoneCrateCollide.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Contain/HelixContain.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Contain/InternetHackContain.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Contain/RiderChangeContain.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Create/LockWeaponCreate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/SpecialPower/FireWeaponPower.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/AnimationSteeringUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/SmartBombTargetHomingUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/SpecialPowerUpdateModule.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/SpectreGunshipDeploymentUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/SpectreGunshipUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/WeaponBonusUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Upgrade/GrantScienceUpgrade.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Upgrade/ModelConditionUpgrade.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Upgrade/PassengersFireUpgrade.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Upgrade/ReplaceObjectUpgrade.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Helper/StatusDamageHelper.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Helper/SubdualDamageHelper.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Helper/TempWeaponBonusHelper.cpp"
+    )
+    list(APPEND gameengine_logic_sources
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Update/DelayedWeaponSetUpgradeUpdate.cpp"
+        "${code_dir}/GameEngine/Source/GameLogic/Object/Upgrade/DelayedUpgrade.cpp"
+    )
+endif()
+add_library(${prefix}_gameengine_logic STATIC ${gameengine_logic_sources})
+
 target_link_libraries(${prefix}_gameengine_logic PUBLIC ${prefix}_gameengine_common)
 target_precompile_headers(${prefix}_gameengine_logic REUSE_FROM ${prefix}_gameengine_common)
 target_compile_options(${prefix}_gameengine_logic PRIVATE -ffunction-sections -fdata-sections -Wno-invalid-offsetof)

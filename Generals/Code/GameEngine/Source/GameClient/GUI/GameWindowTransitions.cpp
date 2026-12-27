@@ -67,7 +67,7 @@ GameWindowTransitionsHandler *TheTransitionHandler = NULL;
 const FieldParse GameWindowTransitionsHandler::m_gameWindowTransitionsFieldParseTable[] = 
 {
 
-	{ "Window",		GameWindowTransitionsHandler::parseWindow,	NULL, NULL	},
+	{ "Window",		GameWindowTransitionsHandler::parseWindow,	NULL, 0	},
 	{ "FireOnce",	INI::parseBool,															NULL, offsetof( TransitionGroup, m_fireOnce) 	},
 	
 	{ NULL,										NULL,													NULL, 0 }  // keep this last

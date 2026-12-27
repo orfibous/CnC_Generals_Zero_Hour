@@ -178,7 +178,7 @@ void PopulateCustomLadderListBox( GameWindow *win )
 	{
 		usedLadders.insert(info);
 		index = GadgetListBoxAddEntryText( win, info->name, favoriteColor, -1 );
-		GadgetListBoxSetItemData( win, (void *)(info->index), index );
+		GadgetListBoxSetItemData( win, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)), index );
 		selectedPos = index;
 	}
 
@@ -197,7 +197,7 @@ void PopulateCustomLadderListBox( GameWindow *win )
 		{
 			usedLadders.insert(info);
 			index = GadgetListBoxAddEntryText( win, info->name, favoriteColor, -1 );
-			GadgetListBoxSetItemData( win, (void *)(info->index), index );
+			GadgetListBoxSetItemData( win, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)), index );
 		}
 	}
 
@@ -211,7 +211,7 @@ void PopulateCustomLadderListBox( GameWindow *win )
 		{
 			usedLadders.insert(info);
 			index = GadgetListBoxAddEntryText( win, info->name, localColor, -1 );
-			GadgetListBoxSetItemData( win, (void *)(info->index), index );
+			GadgetListBoxSetItemData( win, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)), index );
 		}
 	}
 
@@ -224,7 +224,7 @@ void PopulateCustomLadderListBox( GameWindow *win )
 		{
 			usedLadders.insert(info);
 			index = GadgetListBoxAddEntryText( win, info->name, specialColor, -1 );
-			GadgetListBoxSetItemData( win, (void *)(info->index), index );
+			GadgetListBoxSetItemData( win, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)), index );
 		}
 	}
 
@@ -237,7 +237,7 @@ void PopulateCustomLadderListBox( GameWindow *win )
 		{
 			usedLadders.insert(info);
 			index = GadgetListBoxAddEntryText( win, info->name, normalColor, -1 );
-			GadgetListBoxSetItemData( win, (void *)(info->index), index );
+			GadgetListBoxSetItemData( win, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)), index );
 		}
 	}
 
@@ -275,7 +275,7 @@ void PopulateCustomLadderComboBox( void )
 	{
 		usedLadders.insert(info);
 		index = GadgetComboBoxAddEntry( comboBoxLadderName, info->name, specialColor );
-		GadgetComboBoxSetItemData( comboBoxLadderName, index, (void *)(info->index) );
+		GadgetComboBoxSetItemData( comboBoxLadderName, index, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)) );
 		selectedPos = index;
 	}
 
@@ -293,7 +293,7 @@ void PopulateCustomLadderComboBox( void )
 		{
 			usedLadders.insert(info);
 			index = GadgetComboBoxAddEntry( comboBoxLadderName, info->name, normalColor );
-			GadgetComboBoxSetItemData( comboBoxLadderName, index, (void *)(info->index) );
+			GadgetComboBoxSetItemData( comboBoxLadderName, index, reinterpret_cast<void *>(static_cast<intptr_t>(info->index)) );
 		}
 	}
 
@@ -489,7 +489,7 @@ WindowMsgHandledType PopupHostGameSystem( GameWindow *window, UnsignedInt msg, W
 				{
 					if (pos >= 0)
 					{
-						Int ladderID = (Int)GadgetComboBoxGetItemData(control, pos);
+						Int ladderID = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(control, pos)));
 						if (ladderID < 0)
 						{
 							// "Choose a ladder" selected - open overlay
@@ -571,7 +571,7 @@ void createGame( void )
 	req.stagingRoomCreation.ladPort = 0;
 	if (ladderSelectPos >= 0)
 	{
-		ladderID = (Int)GadgetComboBoxGetItemData(comboBoxLadderName, ladderSelectPos);
+		ladderID = static_cast<Int>(reinterpret_cast<intptr_t>(GadgetComboBoxGetItemData(comboBoxLadderName, ladderSelectPos)));
 		if (ladderID != 0)
 		{
 			// actual ladder

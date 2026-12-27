@@ -274,7 +274,7 @@ m_bridgeInfo(theInfo)
 	// get the template of the bridge
 	TerrainRoadType *bridgeTemplate = TheTerrainRoads->findBridge( bridgeTemplateName );
 	if( bridgeTemplate == NULL ) {
-		DEBUG_LOG(( "*** Bridge Template Not Found '%s'.", bridgeTemplateName ));
+		DEBUG_LOG(( "*** Bridge Template Not Found '%s'.", bridgeTemplateName.str() ));
 		return;
 	}
 
@@ -385,7 +385,7 @@ Bridge::Bridge(Object *bridgeObj)
 	AsciiString bridgeTemplateName = bridgeObj->getTemplate()->getName();
 	TerrainRoadType *bridgeTemplate = TheTerrainRoads->findBridge( bridgeTemplateName );
 	if( bridgeTemplate == NULL ) {
-		DEBUG_LOG(( "*** Bridge Template Not Found '%s'.", bridgeTemplateName ));
+		DEBUG_LOG(( "*** Bridge Template Not Found '%s'.", bridgeTemplateName.str() ));
 		return;
 	}
 
@@ -428,6 +428,8 @@ Bridge::Bridge(Object *bridgeObj)
 				pos.y -= v.y*offset;
 				break;
 
+			default:
+				break;
 		}  // end switch
 		tower = createTower( &pos, type, towerTemplate, bridgeObj );
 
@@ -475,7 +477,7 @@ Bool Bridge::isPointOnBridge(const Coord3D *pLoc)
 }
 
 /*-------------------------------------------------------------------------------------------------
-/** Clip a floating point line to the region provided.  The source line runs from p1 to p2, and is clipped
+ * Clip a floating point line to the region provided.  The source line runs from p1 to p2, and is clipped
 	* using the clipRegion.  
 	*
 	* Return values: 
@@ -1183,7 +1185,7 @@ void TerrainLogic::enableWaterGrid( Bool enable )
 			//
 			AsciiString strippedMapNameOnly;
 			AsciiString strippedCompareMapNameOnly;
-			char *c;
+			const char *c;
 
 			// create stripped map name
 			c = strrchr( TheGlobalData->m_mapName.str(), '\\' );
@@ -1820,7 +1822,7 @@ Bool TerrainLogic::objectInteractsWithBridgeLayer(Object *obj, Int layer, Bool c
 //-------------------------------------------------------------------------------------------------
 Bool TerrainLogic::objectInteractsWithBridgeEnd(Object *obj, Int layer) const
 {
-	if (layer == LAYER_GROUND) return NULL;
+	if (layer == LAYER_GROUND) return FALSE;
 	Bridge *pBridge = getFirstBridge();
 
 	while (pBridge ) {
@@ -2843,6 +2845,8 @@ void TerrainLogic::flattenTerrain(Object *obj)
 		
 		} // cylinder
 		break;
+		default:
+			break;
 	} // switch
 
 }
