@@ -221,6 +221,9 @@ enum ModelConditionFlagType : int
 
 typedef BitFlags<MODELCONDITION_COUNT> ModelConditionFlags;
 
+// The name table is specialized in BitFlags.cpp.
+template<> const char *ModelConditionFlags::s_bitNameList[];
+
 #define MAKE_MODELCONDITION_MASK(k) ModelConditionFlags(ModelConditionFlags::kInit, (k))
 #define MAKE_MODELCONDITION_MASK2(k,a) ModelConditionFlags(ModelConditionFlags::kInit, (k), (a))
 #define MAKE_MODELCONDITION_MASK3(k,a,b) ModelConditionFlags(ModelConditionFlags::kInit, (k), (a), (b))

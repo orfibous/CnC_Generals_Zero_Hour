@@ -41,7 +41,11 @@ W3DWebBrowser::W3DWebBrowser() : WebBrowser() {
 
 Bool W3DWebBrowser::createBrowserWindow(char *tag, GameWindow *win) 
 {
-
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	(void)tag;
+	(void)win;
+	return FALSE;
+#else
 	WinInstanceData *winData = win->winGetInstanceData();
 	AsciiString windowName = winData->m_decoratedNameString;
 
@@ -66,9 +70,14 @@ Bool W3DWebBrowser::createBrowserWindow(char *tag, GameWindow *win)
 	DX8WebBrowser::CreateBrowser(windowName.str(), url->m_url.str(), x, y, w, h, 0, BROWSEROPTION_SCROLLBARS | BROWSEROPTION_3DBORDER, (LPDISPATCH)this);
 
 	return TRUE;
+#endif
 }
 
 void W3DWebBrowser::closeBrowserWindow(GameWindow *win) 
 {
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	(void)win;
+#else
 	DX8WebBrowser::DestroyBrowser(win->winGetInstanceData()->m_decoratedNameString.str());
+#endif
 }

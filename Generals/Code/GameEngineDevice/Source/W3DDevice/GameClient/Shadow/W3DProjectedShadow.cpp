@@ -49,6 +49,7 @@
 #include "D3dx8math.h"
 #include "Common/GlobalData.h"
 #include "W3DDevice/GameClient/W3DProjectedShadow.h"
+#include "W3DDevice/GameClient/W3DShaderManager.h"
 #include "WW3D2/statistics.h"
 #include "Common/Debug.h"
 #include "GameLogic/Object.h"
@@ -302,14 +303,16 @@ Bool W3DProjectedShadowManager::ReAcquireResources(void)
 
 	DEBUG_ASSERTCRASH(m_dynamicRenderTarget == NULL, ("Acquire of existing shadow render target"));
 
+	Int targetWidth, targetHeight;
+	W3DShaderManager::computeScaledRenderTargetSize(DEFAULT_RENDER_TARGET_WIDTH, DEFAULT_RENDER_TARGET_HEIGHT, targetWidth, targetHeight);
 	m_renderTargetHasAlpha=TRUE;
-	if ((m_dynamicRenderTarget=DX8Wrapper::Create_Render_Target (DEFAULT_RENDER_TARGET_WIDTH, DEFAULT_RENDER_TARGET_HEIGHT, true)) == NULL)
+	if ((m_dynamicRenderTarget=DX8Wrapper::Create_Render_Target (targetWidth, targetHeight, WW3D_FORMAT_A8R8G8B8)) == NULL)
 	{
 			m_renderTargetHasAlpha=FALSE;
 
 			//failed to get a render target with alpha.
 			//try again without.
-			m_dynamicRenderTarget=DX8Wrapper::Create_Render_Target (DEFAULT_RENDER_TARGET_WIDTH, DEFAULT_RENDER_TARGET_HEIGHT);
+			m_dynamicRenderTarget=DX8Wrapper::Create_Render_Target (targetWidth, targetHeight);
 	}
 
 	LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
@@ -2110,7 +2113,9 @@ void W3DProjectedShadow::updateTexture(Vector3 &lightPos)
 		SurfaceClass *newSurface=TheW3DProjectedShadowManager->getRenderTarget()->Get_Surface_Level();
 		
 		//Copy shadow from temporary video-memory surface into a permanent texture
-		oldSurface->Copy(0,0,0,0,DEFAULT_RENDER_TARGET_WIDTH,DEFAULT_RENDER_TARGET_HEIGHT,newSurface);
+		SurfaceClass::SurfaceDescription rtDesc;
+		TheW3DProjectedShadowManager->getRenderTarget()->Get_Level_Description(rtDesc);
+		oldSurface->Copy(0,0,0,0,rtDesc.Width,rtDesc.Height,newSurface);
 		REF_PTR_RELEASE(newSurface);
 		REF_PTR_RELEASE(oldSurface);
 		m_shadowTexture[0]->updateBounds(TheW3DShadowManager->getLightPosWorld(0),m_robj);	//update local shadow bounds
@@ -2178,7 +2183,8 @@ void W3DProjectedShadow::update(void)
 
 			m_shadowProjector->Compute_Perspective_Projection(m_robj,objToLight);
 		}
-		setObjPosHistory(m_robj->Get_Position());
+		Vector3 objPos = m_robj->Get_Position();
+		setObjPosHistory(objPos);
 	}
 }
 

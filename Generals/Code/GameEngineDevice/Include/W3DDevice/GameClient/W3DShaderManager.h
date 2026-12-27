@@ -37,11 +37,12 @@
 #define __W3DSHADERMANAGER_H_
 
 #include "WW3D2/texture.h"
-enum FilterTypes;
-enum CustomScenePassModes;
-enum StaticGameLODLevel;
-enum ChipsetType;
-enum CpuType;
+enum FilterTypes : int;
+enum FilterModes : int;
+enum CustomScenePassModes : int;
+enum StaticGameLODLevel : int;
+enum ChipsetType : int;
+enum CpuType : int;
 
 class TextureClass;	///forward reference
 /** System for managing complex rendering settings which are either not handled by
@@ -90,6 +91,8 @@ public:
 	static Bool testMinimumRequirements(ChipsetType *videoChipType, CpuType *cpuType, Int *cpuFreq, Int *numRAM, Real *intBenchIndex, Real *floatBenchIndex, Real *memBenchIndex);
 	static StaticGameLODLevel getGPUPerformanceIndex(void);
 	static Real GetCPUBenchTime(void);
+	/// Scales offscreen shadow/reflection render target dimensions by GlobalData::m_shadowTargetScale (1..4) clamped to GPU max texture size.
+	static void computeScaledRenderTargetSize(Int baseWidth, Int baseHeight, Int &outWidth, Int &outHeight);
 
 	// Filter methods
 	static Bool filterPreRender(FilterTypes filter, Bool &skipRender, CustomScenePassModes &scenePassMode); ///< Set up at start of render.  Only applies to screen filter shaders.

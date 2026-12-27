@@ -335,8 +335,8 @@ WaterRenderObjClass::WaterRenderObjClass(void)
 	m_indexBufferD3D=NULL;
 	m_vertexBufferD3DOffset=0;
 
-	m_dwWavePixelShader=NULL;
-	m_dwWaveVertexShader=NULL;
+	m_dwWavePixelShader=0;
+	m_dwWaveVertexShader=0;
 	m_meshData=NULL;
 	m_meshDataSize = 0;
 	m_meshInMotion = FALSE;
@@ -888,8 +888,11 @@ void WaterRenderObjClass::ReAcquireResources(void)
 		if (FAILED(hr))
 			return;
 
-		// Create reflection texture
-		m_pReflectionTexture = DX8Wrapper::Create_Render_Target (SEA_REFLECTION_SIZE, SEA_REFLECTION_SIZE);
+		// Create reflection texture (scaled by GlobalData::m_shadowTargetScale when > 1)
+		Int reflectionW = SEA_REFLECTION_SIZE;
+		Int reflectionH = SEA_REFLECTION_SIZE;
+		W3DShaderManager::computeScaledRenderTargetSize(SEA_REFLECTION_SIZE, SEA_REFLECTION_SIZE, reflectionW, reflectionH);
+		m_pReflectionTexture = DX8Wrapper::Create_Render_Target (reflectionW, reflectionH);
 	}
 
 	if (m_waterTrackSystem)
@@ -2399,7 +2402,7 @@ void WaterRenderObjClass::renderWaterMesh(void)
 
 //	m_pDev->SetRenderState(D3DRS_FILLMODE,D3DFILL_SOLID);
 
-	if (m_trapezoidWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(NULL);
+	if (m_trapezoidWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);
 
 	m_vertexBufferD3DOffset += mx*my;	//advance past vertices already in buffer
 
@@ -2589,7 +2592,7 @@ void WaterRenderObjClass::setGridResolution(Real gridCellsX, Real gridCellsY, Re
 {
 	m_gridCellSize=cellSize;
 
-	if (m_gridCellsX != gridCellsX || m_gridCellsY != m_gridCellsY)
+	if (m_gridCellsX != gridCellsX || m_gridCellsY != gridCellsY)
 	{	//resolutoin has changed
 		m_gridCellsX=gridCellsX;
 		m_gridCellsY=gridCellsY;
@@ -2849,7 +2852,7 @@ void WaterRenderObjClass::drawRiverWater(PolygonTrigger *pTrig)
 		DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_FILLMODE,D3DFILL_SOLID);
 	}
 
-	if (m_riverWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(NULL);
+	if (m_riverWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);
 
 
 	//do second pass to apply the shroud on water plane
@@ -3206,7 +3209,7 @@ void WaterRenderObjClass::drawTrapezoidWater(Vector3 points[4])
 		DX8Wrapper::_Get_D3D_Device8()->SetRenderState(D3DRS_FILLMODE,D3DFILL_SOLID);
 	}
 
-	if (m_riverWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(NULL);
+	if (m_riverWaterPixelShader) DX8Wrapper::_Get_D3D_Device8()->SetPixelShader(0);
 	//Restore alpha blend to default values since we may have changed them to feather edges.
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_SRCBLEND, D3DBLEND_SRCALPHA );
 	DX8Wrapper::Set_DX8_Render_State(D3DRS_DESTBLEND, D3DBLEND_INVSRCALPHA );

@@ -29,6 +29,7 @@
 
 
 #include "Common/GameMemory.h"
+#include "Common/GlobalData.h"
 #include "WW3D2/dx8wrapper.h"
 #include "WW3D2/rendobj.h"
 #include "WW3D2/hanim.h"
@@ -66,7 +67,7 @@ static class MouseThreadClass : public ThreadClass
 {
 
 public:
-	MouseThreadClass::MouseThreadClass() : ThreadClass() {}
+	MouseThreadClass() : ThreadClass() {}
 
 	void Thread_Function();
 
@@ -108,6 +109,11 @@ W3DMouse::W3DMouse( void )
 
 	m_camera = NULL;
 	m_drawing = FALSE;
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	m_directionFrame = 0;
+#endif
+	for (Int k = 0; k < MAX_2D_CURSOR_ANIM_FRAMES; k++)
+		m_currentD3DSurface[k] = NULL;
 
 }  // end Win32Mouse
 
@@ -118,7 +124,11 @@ W3DMouse::~W3DMouse( void )
 	if (m_pDev)
 	{
 		m_pDev->ShowCursor(FALSE);	//kill DX8 cursor
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+		SDLMouse::setCursor(ARROW);
+#else
 		Win32Mouse::setCursor(ARROW); //enable default windows cursor
+#endif
 	}
 
 	freeD3DAssets();
@@ -228,15 +238,18 @@ void W3DMouse::initD3DAssets(void)
 	WW3DAssetManager *am=WW3DAssetManager::Get_Instance();
 
 	//Check if texture assets already loaded
-	if (m_currentRedrawMode == RM_DX8 && cursorTextures[1] == NULL && am)
+	if (m_currentRedrawMode == RM_DX8 && cursorTextures[1][0] == NULL && am)
 	{
 		for (Int i=0; i<NUM_MOUSE_CURSORS; i++)
 		{	
 			for (Int j=0; j < MAX_2D_CURSOR_ANIM_FRAMES; j++)
 			{
 				cursorTextures[i][j]=NULL;//am->Get_Texture(m_cursorInfo[i].textureName.str());
-				m_currentD3DSurface[i]=NULL;
 			}
+		}
+		for (Int j=0; j < MAX_2D_CURSOR_ANIM_FRAMES; j++)
+		{
+			m_currentD3DSurface[j]=NULL;
 		}
 	}
 }
@@ -248,7 +261,7 @@ void W3DMouse::freeD3DAssets(void)
 		REF_PTR_RELEASE(m_currentD3DSurface[i]);
 
 	//free textures.
-	for (i=0; i<NUM_MOUSE_CURSORS; i++)
+	for (Int i=0; i<NUM_MOUSE_CURSORS; i++)
 	{
 		for (Int j=0; j<MAX_2D_CURSOR_ANIM_FRAMES; j++)
 			REF_PTR_RELEASE(cursorTextures[i][j]);
@@ -334,7 +347,11 @@ void W3DMouse::init( void )
 {
 
 	//check if system already initialized and texture assets loaded.
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	SDLMouse::init();
+#else
 	Win32Mouse::init();
+#endif
 	setCursor(ARROW);	//set default starting cursor image
 
 	WWASSERT(!thread.Is_Running());
@@ -354,7 +371,11 @@ void W3DMouse::reset( void )
 {
 
 	// extend
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	SDLMouse::reset();
+#else
 	Win32Mouse::reset();
+#endif
 
 }  // end reset
 
@@ -374,7 +395,11 @@ void W3DMouse::setCursor( MouseCursor cursor )
 		m_currentPolygonCursor=NONE;
 		setCursorDirection(cursor);
 		if (m_drawing)	//only allow cursor to change when drawing the cursor (once per frame) to fix flickering.
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+			SDLMouse::setCursor(cursor);
+#else
 			Win32Mouse::setCursor(cursor);
+#endif
 		m_currentCursor = cursor;
 		return;
 	}
@@ -389,7 +414,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	//make sure Windows didn't reset our cursor
 	if (m_currentRedrawMode == RM_DX8)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 
 		LPDIRECT3DDEVICE8 m_pDev=DX8Wrapper::_Get_D3D_Device8();
 		Bool doImageChange=FALSE;
@@ -425,7 +452,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	}
 	else if (m_currentRedrawMode == RM_POLYGON)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 		m_currentD3DCursor=NONE;
 		m_currentW3DCursor=NONE;
 		m_currentPolygonCursor = cursor;
@@ -433,7 +462,9 @@ void W3DMouse::setCursor( MouseCursor cursor )
 	}
 	else if (m_currentRedrawMode == RM_W3D)
 	{
+#ifdef _WIN32
 		SetCursor(NULL);	//Kill Windows Cursor
+#endif
 		m_currentD3DCursor=NONE;
 		m_currentPolygonCursor=NONE;
 		if (cursor != m_currentW3DCursor)
@@ -493,11 +524,15 @@ void W3DMouse::draw(void)
 
 			if (TheDisplay && !TheDisplay->getWindowed())
 			{	//if we're full-screen, need to manually move cursor image
+#ifdef _WIN32
 				POINT ptCursor;
 
 				GetCursorPos( &ptCursor );
 				ScreenToClient( ApplicationHWnd, &ptCursor );
 				m_pDev->SetCursorPosition( ptCursor.x, ptCursor.y, D3DCURSOR_IMMEDIATE_UPDATE);
+#else
+				m_pDev->SetCursorPosition( m_currMouse.pos.x, m_currMouse.pos.y, D3DCURSOR_IMMEDIATE_UPDATE);
+#endif
 			}
 			//Check if animated cursor and new frame
 			if (m_currentFrames > 1)
@@ -520,8 +555,16 @@ void W3DMouse::draw(void)
 		const Image *image=cursorImages[m_currentPolygonCursor];
 		if (image)
 		{
-			TheDisplay->drawImage(image,m_currMouse.pos.x-m_currentHotSpot.x,m_currMouse.pos.y-m_currentHotSpot.y,
-				m_currMouse.pos.x+image->getImageWidth()-m_currentHotSpot.x, m_currMouse.pos.y+image->getImageHeight()-m_currentHotSpot.y);
+			const Real scale = getCursorScale();
+			const Int hotX = REAL_TO_INT_FLOOR(m_currentHotSpot.x * scale);
+			const Int hotY = REAL_TO_INT_FLOOR(m_currentHotSpot.y * scale);
+			const Int drawW = REAL_TO_INT_FLOOR(image->getImageWidth() * scale);
+			const Int drawH = REAL_TO_INT_FLOOR(image->getImageHeight() * scale);
+			TheDisplay->drawImage(image,
+				m_currMouse.pos.x - hotX,
+				m_currMouse.pos.y - hotY,
+				m_currMouse.pos.x - hotX + drawW,
+				m_currMouse.pos.y - hotY + drawH);
 		}
 	}
 	else if (m_currentRedrawMode == RM_WINDOWS)
@@ -591,6 +634,28 @@ void W3DMouse::draw(void)
 		drawTooltip();
 
 	m_drawing = FALSE;
+}
+
+Real W3DMouse::getCursorScale( void )
+{
+	Int yRes = 600;
+	if (TheDisplay && TheDisplay->getHeight() > 0)
+	{
+		yRes = static_cast<Int>(TheDisplay->getHeight());
+	}
+	else if (TheGlobalData && TheGlobalData->m_yResolution > 0)
+	{
+		yRes = TheGlobalData->m_yResolution;
+	}
+
+	Real scale = static_cast<Real>(yRes) / 600.0f;
+	if (TheGlobalData && TheGlobalData->m_uiScale > 0.0f)
+	{
+		scale *= TheGlobalData->m_uiScale;
+	}
+	if (scale < 1.0f) scale = 1.0f;
+	if (scale > 4.0f) scale = 4.0f;
+	return scale;
 }
 
 void W3DMouse::setRedrawMode(RedrawMode mode)

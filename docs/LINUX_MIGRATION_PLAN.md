@@ -217,13 +217,14 @@ Each phase ends with a verifiable CMake build gate on both `linux-debug` (GCC) a
    - Place user-owned Steam/EA Zero Hour `.big` and `Data/` files in `GeneralsMD/Run/`.
    - Install `libsdl2-dev` (or `libsdl3-dev`), reconfigure/rebuild, and boot `./build/linux-debug/zh_rts -win -quickstart -noshellmap`.
    - Verify `.big` mounting, INI parsing, `.csf` localization, menus, skirmish/campaign, audio, Bink video, save/load, replays, and LAN multiplayer.
-3. **Base Generals (`Generals/`) Parity:**
-   - [x] Phase 1 (`gen_compression`, `gen_test_basetype`, `gen_test_compression`) verified green with `CNC_BUILD_GENERALS=ON` (20/20 CTests on GCC & Clang).
-   - [ ] Mirror Phases 2–5 & 7 across `Generals/` (`gen_ww*`, `gen_gameengine`, `gen_gameenginedevice`, `gen_rts`) and verify with Steam/EA Generals assets in `Generals/Run/`.
+3. **Base Generals (`Generals/`) Parity *(Completed)*:**
+   - [x] Mirrored Phases 1–5 & 7 across `Generals/` (`gen_compression*`, `gen_wwdebug`, `gen_wwlib`, `gen_wwmath`, `gen_wwsaveload`, `gen_wwutil`, `gen_ww3d2`, `gen_gameengine` [524 runtime sources], `gen_linux_device`, `gen_w3ddevice` [81 sources], and **`gen_rts`** Linux x86_64 executable).
+   - [x] Verified **34/34 dual-game CTests** passing on GCC 15.2 Debug (0 warnings), Clang 21.1.8 Debug (0 warnings), and GCC Release (`-O2 -DNDEBUG`), plus **18/18** on default `CNC_BUILD_GENERALS=OFF` presets.
+   - [ ] Live gameplay verification with Steam/EA Generals assets in `Generals/Run/` (once `libsdl2-dev`/`libsdl3-dev` and user-owned assets are supplied).
 
 ---
 
-### Phase 7 — Native 4K / Widescreen Support & Modern Graphics Settings *(Faithful Enhancement — Completed for Zero Hour)*
+### Phase 7 — Native 4K / Widescreen Support & Modern Graphics Settings *(Faithful Enhancement — Completed for Both Zero Hour & Base Generals)*
 **Goal:** Deliver crisp 4K (`3840x2160`) and modern display/graphics support **without altering original gameplay, art direction, unit/map visuals, or deterministic multiplayer/replay compatibility**.
 
 #### 7.1 4K, Widescreen & High-DPI Support

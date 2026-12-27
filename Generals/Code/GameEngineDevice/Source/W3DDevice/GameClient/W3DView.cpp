@@ -34,7 +34,9 @@
 
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////////////////////////
 #include <stdlib.h>
+#ifdef _WIN32
 #include <windows.h>
+#endif
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
 #include "Common/BuildAssistant.h"
@@ -187,6 +189,25 @@ W3DView::~W3DView()
 }  // end ~W3DView
 
 //-------------------------------------------------------------------------------------------------
+/** Computes Hor+ horizontal FOV (radians) preserving the original 4:3 vertical FOV
+  * for widescreen, ultrawide, and 4K viewports, while falling back to base4x3HorizFOV
+  * whenever aspect <= 4:3. */
+//-------------------------------------------------------------------------------------------------
+Real W3DView::computeHorPlusHorizontalFOV( Real base4x3HorizFOV, Int width, Int height )
+{
+	if (width <= 0 || height <= 0)
+		return base4x3HorizFOV;
+
+	const double baseAspect = 4.0 / 3.0;
+	const double aspect = static_cast<double>(width) / static_cast<double>(height);
+	if (aspect <= baseAspect)
+		return base4x3HorizFOV;
+
+	const double halfTan = std::tan(static_cast<double>(base4x3HorizFOV) * 0.5) * (aspect / baseAspect);
+	return static_cast<Real>(2.0 * std::atan(halfTan));
+}
+
+//-------------------------------------------------------------------------------------------------
 /** Sets the height of the viewport, while maintaining original camera perspective. */
 //-------------------------------------------------------------------------------------------------
 void W3DView::setHeight(Int height)
@@ -194,11 +215,28 @@ void W3DView::setHeight(Int height)
 	// extend View functionality
 	View::setHeight(height);
 
+	if (!m_3DCamera || height <= 0)
+		return;
+
+	const Real aspect = (getWidth() > 0) ? ((Real)getWidth() / (Real)height) : (4.0f / 3.0f);
 	Vector2 vMin,vMax;
-	m_3DCamera->Set_Aspect_Ratio((Real)getWidth()/(Real)height);
+	m_3DCamera->Set_Aspect_Ratio(aspect);
  	m_3DCamera->Get_Viewport(vMin,vMax);
- 	vMax.Y=(Real)(m_originY+height)/(Real)TheDisplay->getHeight();
+	if (TheDisplay && TheDisplay->getHeight() > 0)
+		vMax.Y=(Real)(m_originY+height)/(Real)TheDisplay->getHeight();
  	m_3DCamera->Set_Viewport(vMin,vMax);
+
+	const Real baseFov = (m_FOV > 0.0f) ? m_FOV : DEG_TO_RADF(50.0f);
+	const Real subWidthScale = (TheDisplay && TheDisplay->getWidth() > 0)
+		? ((Real)getWidth() / (Real)TheDisplay->getWidth()) : 1.0f;
+	m_3DCamera->Set_View_Plane(computeHorPlusHorizontalFOV(baseFov * subWidthScale, getWidth(), height), -1);
+
+	if (m_2DCamera && aspect > 0.0f)
+	{
+		Vector2 min2d(-1.0f, -1.0f / aspect);
+		Vector2 max2d(+1.0f, +1.0f / aspect);
+		m_2DCamera->Set_View_Plane(min2d, max2d);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -209,15 +247,29 @@ void W3DView::setWidth(Int width)
 	// extend View functionality
 	View::setWidth(width);
 
+	if (!m_3DCamera || width <= 0)
+		return;
+
+	const Real aspect = (getHeight() > 0) ? ((Real)width / (Real)getHeight()) : (4.0f / 3.0f);
 	Vector2 vMin,vMax;
-	m_3DCamera->Set_Aspect_Ratio((Real)width/(Real)getHeight());
+	m_3DCamera->Set_Aspect_Ratio(aspect);
  	m_3DCamera->Get_Viewport(vMin,vMax);
- 	vMax.X=(Real)(m_originX+width)/(Real)TheDisplay->getWidth();
+	if (TheDisplay && TheDisplay->getWidth() > 0)
+		vMax.X=(Real)(m_originX+width)/(Real)TheDisplay->getWidth();
  	m_3DCamera->Set_Viewport(vMin,vMax);
 
-	//we want to maintain the same scale, so we'll need to adjust the fov.
-	//default W3D fov for full-screen is 50 degrees.
-	m_3DCamera->Set_View_Plane((Real)width/(Real)TheDisplay->getWidth()*DEG_TO_RADF(50.0f),-1);
+	// Preserve original 4:3 vertical FOV via Hor+ horizontal FOV scaling.
+	const Real baseFov = (m_FOV > 0.0f) ? m_FOV : DEG_TO_RADF(50.0f);
+	const Real subWidthScale = (TheDisplay && TheDisplay->getWidth() > 0)
+		? ((Real)width / (Real)TheDisplay->getWidth()) : 1.0f;
+	m_3DCamera->Set_View_Plane(computeHorPlusHorizontalFOV(baseFov * subWidthScale, width, getHeight()), -1);
+
+	if (m_2DCamera && aspect > 0.0f)
+	{
+		Vector2 min2d(-1.0f, -1.0f / aspect);
+		Vector2 max2d(+1.0f, +1.0f / aspect);
+		m_2DCamera->Set_View_Plane(min2d, max2d);
+	}
 }
 
 //-------------------------------------------------------------------------------------------------
@@ -462,9 +514,11 @@ void W3DView::setCameraTransform( void )
 		}
 	}
 
-#if defined(_DEBUG) || defined(_INTERNAL)
-	m_3DCamera->Set_View_Plane( m_FOV, -1 );
-#endif
+	if (m_3DCamera && getWidth() > 0 && getHeight() > 0)
+	{
+		m_3DCamera->Set_Aspect_Ratio((Real)getWidth() / (Real)getHeight());
+		m_3DCamera->Set_View_Plane(computeHorPlusHorizontalFOV(m_FOV, getWidth(), getHeight()), -1);
+	}
 
 	// rebuild it (even if we just did it due to camera constraints)
 	buildCameraTransform( &cameraTransform );
@@ -509,8 +563,13 @@ void W3DView::init( void )
 	// create our 2D camera for the GUI overlay
 	m_2DCamera = NEW_REF( CameraClass, () );
 	m_2DCamera->Set_Position( Vector3( 0, 0, 1 ) );
-	Vector2 min = Vector2( -1, -0.75f );
-	Vector2 max = Vector2( +1, +0.75f );
+	Real aspect = 4.0f / 3.0f;
+	if (getWidth() > 0 && getHeight() > 0)
+		aspect = (Real)getWidth() / (Real)getHeight();
+	else if (TheDisplay && TheDisplay->getWidth() > 0 && TheDisplay->getHeight() > 0)
+		aspect = (Real)TheDisplay->getWidth() / (Real)TheDisplay->getHeight();
+	Vector2 min = Vector2( -1.0f, -1.0f / aspect );
+	Vector2 max = Vector2( +1.0f, +1.0f / aspect );
 	m_2DCamera->Set_View_Plane( min, max );		
 	m_2DCamera->Set_Clip_Planes( 0.995f, 2.0f );
 
@@ -581,7 +640,7 @@ static void drawTerrainNormal( Drawable *draw, void *userData )
 }
 
 #if defined(_DEBUG) || defined(_INTERNAL)
-void drawDrawableExtents( Drawable *draw, void *userData );  // FORWARD DECLARATION
+static void drawDrawableExtents( Drawable *draw, void *userData );  // FORWARD DECLARATION
 // ------------------------------------------------------------------------------------------------
 // ------------------------------------------------------------------------------------------------
 static void drawContainedDrawable( Object *obj, void *userData )
@@ -1520,7 +1579,7 @@ void W3DView::scrollBy( Coord2D *delta )
 													  
 		start.X = getWidth();
 		start.Y = getHeight();
-		Real aspect = getWidth()/getHeight();
+		Real aspect = (getHeight() > 0) ? ((Real)getWidth() / (Real)getHeight()) : (4.0f / 3.0f);
 		end.X = start.X + delta->x * SCROLL_RESOLUTION;
 		end.Y = start.Y + delta->y * SCROLL_RESOLUTION*aspect;
 

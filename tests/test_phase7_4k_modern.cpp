@@ -73,6 +73,8 @@ int main()
 	TheNameKeyGenerator->init();
 
 	TheWritableGlobalData = NEW GlobalData;
+	CHECK(TheGlobalData->getPath_UserData().startsWith(created),
+	      "Preferences use the isolated XDG_DATA_HOME before INI loading");
 
 	// -------------------------------------------------------------------------
 	// 1. W3DDisplay mode enumeration (4:3 + 16:9 + 1440p + 4K, deduplicated)

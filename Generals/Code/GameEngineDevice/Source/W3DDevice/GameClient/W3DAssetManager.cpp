@@ -176,7 +176,7 @@ TextureClass *W3DAssetManager::Get_Texture(
 )
 {
 	#ifdef DUMP_PERF_STATS
-	__int64 startTime64,endTime64;
+	Int64 startTime64,endTime64;
 	GetPrecisionTimer(&startTime64);
 	#endif
 
@@ -203,7 +203,7 @@ TextureClass *W3DAssetManager::Get_Texture(
 	TextureClass* tex = TextureHash.Get(lower_case_name);
 	if (tex && texture_format != WW3D_FORMAT_UNKNOWN) 
 	{
-		WWASSERT_PRINT(tex->Get_Texture_Format() == texture_format, ("Texture %s has already been loaded with different format",filename));
+		DEBUG_ASSERTCRASH(tex->Get_Texture_Format() == texture_format, ("Texture %s has already been loaded with different format", filename));
 	}
 
 	/*
@@ -419,7 +419,7 @@ static void remapTexture16Bit(Int dx, Int dy, Int pitch, SurfaceClass::SurfaceDe
 		Convert_Pixel((unsigned char *)&pal[y],*sd,rgb);
 	}
 
-	for (y=0; y<dy; y++)
+	for (Int y=0; y<dy; y++)
 	{	for (Int x=0; x<dx; x++)
 		{	//check if this pixel is part of team color palette
 			for (Int p=0; p<TEAM_COLOR_PALETTE_SIZE; p++)
@@ -522,7 +522,7 @@ static void remapTexture32Bit(Int dx, Int dy, Int pitch, SurfaceClass::SurfaceDe
 		Convert_Pixel((unsigned char *)&pal[y],*sd,rgb);
 	}
 
-	for (y=0; y<dy; y++)
+	for (Int y=0; y<dy; y++)
 	{	for (Int x=0; x<dx; x++)
 		{	//check if this pixel is part of team color palette
 			for (Int p=0; p<TEAM_COLOR_PALETTE_SIZE; p++)
@@ -695,7 +695,7 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(
 )
 {
 	#ifdef DUMP_PERF_STATS
-	__int64 startTime64,endTime64;
+	Int64 startTime64,endTime64;
 	GetPrecisionTimer(&startTime64);
 	#endif
 
@@ -766,10 +766,10 @@ RenderObjClass * W3DAssetManager::Create_Render_Obj(
 	{	
 		// If we didn't find one, try to load on demand
 		char filename [MAX_PATH];
-		char *mesh_name = ::strchr (name, '.');
+		const char *mesh_name = ::strchr (name, '.');
 		if (mesh_name != NULL) 
 		{
-			::lstrcpyn(filename, name, ((int)mesh_name) - ((int)name) + 1);
+			::lstrcpyn(filename, name, (int)(mesh_name - name) + 1);
 #ifdef	INCLUDE_GRANNY_IN_BUILD
 			if (isGranny)
 				::lstrcat(filename, ".gr2");
@@ -972,8 +972,8 @@ void W3DAssetManager::Recolor_Vertex_Material(VertexMaterialClass *vmat, const i
 }
 
 #ifdef DUMP_PERF_STATS
-__int64 Total_Load_3D_Assets=0;
-static Load_3D_Asset_Recursions=0;
+Int64 Total_Load_3D_Assets=0;
+static int Load_3D_Asset_Recursions=0;
 #endif
 //---------------------------------------------------------------------
 bool W3DAssetManager::Load_3D_Assets( const char * filename )
@@ -981,7 +981,7 @@ bool W3DAssetManager::Load_3D_Assets( const char * filename )
 #ifdef DUMP_PERF_STATS
 		Load_3D_Asset_Recursions++;
 
-		__int64 startTime64,endTime64;
+		Int64 startTime64,endTime64;
 		GetPrecisionTimer(&startTime64);
 #endif
 
@@ -1074,8 +1074,8 @@ bool W3DAssetManager::Load_3D_Assets( const char * filename )
 }
 
 #ifdef DUMP_PERF_STATS
-__int64 Total_Get_HAnim_Time=0;
-static HAnim_Recursions=0;
+Int64 Total_Get_HAnim_Time=0;
+static int HAnim_Recursions=0;
 #endif
 //---------------------------------------------------------------------
 HAnimClass *	W3DAssetManager::Get_HAnim(const char * name)
@@ -1083,7 +1083,7 @@ HAnimClass *	W3DAssetManager::Get_HAnim(const char * name)
 #ifdef DUMP_PERF_STATS
 	HAnim_Recursions++;
 
-	__int64 startTime64,endTime64;
+	Int64 startTime64,endTime64;
 	GetPrecisionTimer(&startTime64);
 #endif
 	WWPROFILE( "WW3DAssetManager::Get_HAnim" );

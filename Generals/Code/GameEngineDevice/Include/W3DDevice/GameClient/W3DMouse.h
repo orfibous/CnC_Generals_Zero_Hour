@@ -51,7 +51,11 @@
 // SYSTEM INCLUDES ////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+#include "LinuxDevice/GameClient/SDLMouse.h"
+#else
 #include "Win32Device/GameClient/Win32Mouse.h"
+#endif
 
 // FORWARD REFERENCES /////////////////////////////////////////////////////////
 class CameraClass;
@@ -62,7 +66,11 @@ class SurfaceClass;
 // W3DMouse -----------------------------------------------------------------
 /** Mouse interface for when using only the Win32 messages and W3D for cursor */
 //-----------------------------------------------------------------------------
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+class W3DMouse : public SDLMouse
+#else
 class W3DMouse : public Win32Mouse
+#endif
 {
 
 public:
@@ -76,6 +84,8 @@ public:
 	virtual void setCursor( MouseCursor cursor );		///< set mouse cursor
 	virtual void draw( void );		///< draw the cursor or refresh the image
 	virtual void setRedrawMode(RedrawMode mode);	///<set cursor drawing method.
+	/// Computes vertical-DPI cursor scale factor (>= 1.0f, up to 4.0f) for crisp visibility at 1440p/4K.
+	static Real getCursorScale( void );
 
 private:
 	MouseCursor m_currentD3DCursor;	///< keep track of last cursor image sent to D3D.
@@ -104,6 +114,9 @@ private:
 	void freePolygonAssets(void);		///< free images for cursor polygon.
 
 	void setCursorDirection(MouseCursor cursor);	///figure out direction for oriented 2D cursors.
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	Int m_directionFrame;
+#endif
 
 };  // end Win32Mouse 
 

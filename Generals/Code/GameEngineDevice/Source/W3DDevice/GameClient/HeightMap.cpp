@@ -1603,7 +1603,7 @@ void HeightMapRenderObjClass::reset(void)
 /**@todo: Ray intersection needs to be optimized with some sort of grid-tracing
 (ala line drawing).  We should also try making the search in a front->back order
 relative to the ray so we can early exit as soon as we have a hit.
-*
+*/
 //=============================================================================
 // HeightMapRenderObjClass::Cast_Ray
 //=============================================================================
@@ -2470,7 +2470,7 @@ void HeightMapRenderObjClass::updateShorelineTiles(Int minX, Int minY, Int maxX,
 	Real transparentDepth=TheWaterTransparency->m_transparentWaterDepth*TheWaterTransparency->m_minWaterOpacity;
 	Real depthScaleFactor = 1.0f/transparentDepth;
 
-	for (j=minY; j<maxY; j++)
+	for (Int j=minY; j<maxY; j++)
 		for (Int i=minX; i<maxX; i++)
 		{
 				waterSide=(waterZ0=TheWaterRenderObj->getWaterHeight((i-border)*MAP_XY_FACTOR,(j-border)*MAP_XY_FACTOR)) > ((terrainZ0=MAP_HEIGHT_SCALE*pMap->getHeight(i,j)));
@@ -2883,7 +2883,7 @@ void HeightMapRenderObjClass::updateScorches(void)
 		}
 		Int startVertex = m_curNumScorchVertices;
 		Int i, j;
-		for (j=minY; j<maxY; j++) {
+		for (Int j=minY; j<maxY; j++) {
 			for (i=minX; i<maxX; i++) {
 				if (m_curNumScorchVertices >= MAX_SCORCH_VERTEX) return;
 				curVb->diffuse = diffuse;

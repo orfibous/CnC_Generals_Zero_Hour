@@ -67,6 +67,9 @@ static void writeLog(const char *fmt, va_list args) {
 }
 #ifdef DEBUG_LOGGING
 UnsignedInt DebugLevelMask = 0;
+const char *TheDebugLevels[DEBUG_LEVEL_MAX] = {
+	"NET"
+};
 void DebugLog(const char *fmt, ...) { va_list args; va_start(args,fmt); writeLog(fmt,args); va_end(args); }
 #endif
 #ifdef DEBUG_CRASHING

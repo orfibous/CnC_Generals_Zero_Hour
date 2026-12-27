@@ -29,6 +29,7 @@
 
 #include "Common/Xfer.h"
 #include "GameClient/Drawable.h"
+#include <limits.h>
 #include "W3DDevice/GameClient/Module/W3DSupplyDraw.h"
 
 //-------------------------------------------------------------------------------------------------

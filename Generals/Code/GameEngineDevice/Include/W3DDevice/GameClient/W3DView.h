@@ -184,6 +184,9 @@ public:
 	virtual void setZoom(Real z);
 	virtual void setZoomToDefault( void );									///< Set zoom to default value
 
+	/// Hor+ horizontal FOV preserving the original 4:3 vertical field of view.
+	static Real computeHorPlusHorizontalFOV(Real base4x3HorizFOV, Int width, Int height);
+
 	virtual void setFieldOfView( Real angle );							///< Set the horizontal field of view angle
 
 	virtual Bool worldToScreen( const Coord3D *w, ICoord2D *s );	///< Transform world coordinate "w" into screen coordinate "s"

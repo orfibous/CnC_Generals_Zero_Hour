@@ -72,7 +72,9 @@
 #include "d3dx8tex.h"
 #include "dx8caps.h"
 #include "Common/GameLOD.h"
+#ifdef _WIN32
 #include "Benchmark.h"
+#endif
 
 #ifdef _INTERNAL
 // for occasional debugging...
@@ -141,7 +143,7 @@ Int ScreenBWFilter::init(void)
 	Int res;
 	HRESULT hr;
 
-	m_dwBWPixelShader = NULL;
+	m_dwBWPixelShader = 0;
 	m_curFadeFrame = 0;
 
 	if (!W3DShaderManager::canRenderToTexture()) {
@@ -341,7 +343,7 @@ Int ScreenBWFilter::shutdown(void)
 	if (m_dwBWPixelShader)
 		DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(m_dwBWPixelShader);
 
-	m_dwBWPixelShader=NULL;
+	m_dwBWPixelShader=0;
 
 	return TRUE;
 }
@@ -1691,9 +1693,9 @@ Int TerrainShaderPixelShader::shutdown(void)
 	if (m_dwBaseNoise2PixelShader)
 		DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(m_dwBaseNoise2PixelShader);
 
-	m_dwBasePixelShader=NULL;
-	m_dwBaseNoise1PixelShader=NULL;
-	m_dwBaseNoise2PixelShader=NULL;
+	m_dwBasePixelShader=0;
+	m_dwBaseNoise1PixelShader=0;
+	m_dwBaseNoise2PixelShader=0;
 
 	return TRUE;
 }
@@ -1985,7 +1987,7 @@ Int RoadShaderPixelShader::shutdown(void)
 	if (m_dwBaseNoise2PixelShader)
 		DX8Wrapper::_Get_D3D_Device8()->DeletePixelShader(m_dwBaseNoise2PixelShader);
 
-	m_dwBaseNoise2PixelShader=NULL;
+	m_dwBaseNoise2PixelShader=0;
 
 	return TRUE;
 }
@@ -2366,9 +2368,23 @@ void W3DShaderManager::init(void)
 		//Some of our effects require an offscreen render target, so try creating it here.
 		HRESULT hr=DX8Wrapper::_Get_D3D_Device8()->GetRenderTarget(&m_oldRenderSurface);
 
-		m_oldRenderSurface->GetDesc(&desc);
-
-		hr=DX8Wrapper::_Get_D3D_Device8()->CreateTexture(desc.Width,desc.Height,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,&m_renderTexture);
+		if (hr == S_OK && m_oldRenderSurface != NULL)
+		{
+			m_oldRenderSurface->GetDesc(&desc);
+			UnsignedInt rtWidth = desc.Width;
+			UnsignedInt rtHeight = desc.Height;
+			if (DX8Wrapper::_Get_D3D_Device8())
+			{
+				const D3DCAPS8 &caps = DX8Caps::Get_Default_Caps();
+				if (caps.MaxTextureWidth > 0 && rtWidth > caps.MaxTextureWidth) rtWidth = caps.MaxTextureWidth;
+				if (caps.MaxTextureHeight > 0 && rtHeight > caps.MaxTextureHeight) rtHeight = caps.MaxTextureHeight;
+			}
+			hr=DX8Wrapper::_Get_D3D_Device8()->CreateTexture(rtWidth,rtHeight,1,D3DUSAGE_RENDERTARGET,desc.Format,D3DPOOL_DEFAULT,&m_renderTexture);
+		}
+		else
+		{
+			hr = E_FAIL;
+		}
 
 		if (hr != S_OK)
 		{
@@ -2444,7 +2460,7 @@ void W3DShaderManager::shutdown(void)
 		}
 	}
 
- 	for ( i=0; i < FT_MAX; i++)
+	for (Int i=0; i < FT_MAX; i++)
  	{	
  		if (W3DFilters[i])
  		{
@@ -2733,8 +2749,43 @@ ChipsetType W3DShaderManager::getChipset( void )
 				chip=DC_GENERIC_PIXEL_SHADER_2_0;
 		}
 	}	//D3D8 interface and device exist. 
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	if (chip == DC_UNKNOWN)
+	{
+		// Linux GL3 render backend provides full OpenGL 3.3+ shader capabilities.
+		chip = DC_GENERIC_PIXEL_SHADER_2_0;
+	}
+#endif
 	
 	return chip;
+}
+
+void W3DShaderManager::computeScaledRenderTargetSize(Int baseWidth, Int baseHeight, Int &outWidth, Int &outHeight)
+{
+	Int scale = 1;
+	if (TheGlobalData)
+	{
+		scale = TheGlobalData->m_shadowTargetScale;
+	}
+	if (scale < 1) scale = 1;
+	if (scale > 4) scale = 4;
+
+	UnsignedInt maxTexW = 4096;
+	UnsignedInt maxTexH = 4096;
+	if (DX8Wrapper::_Get_D3D_Device8())
+	{
+		const D3DCAPS8 &caps = DX8Caps::Get_Default_Caps();
+		if (caps.MaxTextureWidth > 0) maxTexW = caps.MaxTextureWidth;
+		if (caps.MaxTextureHeight > 0) maxTexH = caps.MaxTextureHeight;
+	}
+
+	UnsignedInt scaledW = static_cast<UnsignedInt>(baseWidth > 0 ? baseWidth : 1) * static_cast<UnsignedInt>(scale);
+	UnsignedInt scaledH = static_cast<UnsignedInt>(baseHeight > 0 ? baseHeight : 1) * static_cast<UnsignedInt>(scale);
+	if (scaledW > maxTexW) scaledW = maxTexW;
+	if (scaledH > maxTexH) scaledH = maxTexH;
+
+	outWidth = static_cast<Int>(scaledW);
+	outHeight = static_cast<Int>(scaledH);
 }
 
 //=============================================================================
@@ -2747,7 +2798,7 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 	try
 	{
 		File *file = NULL;
-		HRESULT hr;
+		HRESULT hr = E_FAIL;
 
 		file = TheFileSystem->openFile(strFilePath, File::READ | File::BINARY);
 		if (file == NULL)
@@ -2760,7 +2811,11 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 		TheFileSystem->getFileInfo(AsciiString(strFilePath), &fileInfo);
 		DWORD dwFileSize = fileInfo.sizeLow;
 
+#ifdef _WIN32
 		const DWORD* pShader = (DWORD*)HeapAlloc(GetProcessHeap(), HEAP_ZERO_MEMORY, dwFileSize);
+#else
+		const DWORD* pShader = (DWORD*)calloc(1, dwFileSize > 0 ? dwFileSize : 1);
+#endif
 		if (!pShader)
 		{
 			OutputDebugString( "Failed to allocate memory to load shader\n " );
@@ -2781,7 +2836,11 @@ HRESULT W3DShaderManager::LoadAndCreateD3DShader(char* strFilePath, const DWORD*
 			hr = DX8Wrapper::_Get_D3D_Device8()->CreatePixelShader(pShader, pHandle);
 		}
 
+#ifdef _WIN32
 		HeapFree(GetProcessHeap(), 0, (void*)pShader);
+#else
+		free((void*)pShader);
+#endif
 
 		if (FAILED(hr))
 		{
@@ -2843,7 +2902,14 @@ Bool W3DShaderManager::testMinimumRequirements(ChipsetType *videoChipType, CpuTy
 
 	if (intBenchIndex && floatBenchIndex && memBenchIndex)
 	{
+#ifdef _WIN32
 		RunBenchmark(0, NULL, floatBenchIndex, intBenchIndex, memBenchIndex);
+#else
+		// BYTEmark is stripped; report modern Linux x86_64 high-tier scores.
+		*floatBenchIndex = 100.0f;
+		*intBenchIndex = 100.0f;
+		*memBenchIndex = 100.0f;
+#endif
 	}
 
 	return TRUE;

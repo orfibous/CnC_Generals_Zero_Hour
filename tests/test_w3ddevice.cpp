@@ -64,8 +64,13 @@ int main()
 	      "W3DTankDraw registered in W3DModuleFactory");
 	CHECK(modFactory->findModuleInterfaceMask(AsciiString("W3DLaserDraw"), MODULETYPE_DRAW) != 0,
 	      "W3DLaserDraw registered in W3DModuleFactory");
+#if CNC_TEST_BASE_GENERALS
+	CHECK(modFactory->findModuleInterfaceMask(AsciiString("W3DDependencyModelDraw"), MODULETYPE_DRAW) != 0,
+	      "W3DDependencyModelDraw registered in W3DModuleFactory");
+#else
 	CHECK(modFactory->findModuleInterfaceMask(AsciiString("W3DTreeDraw"), MODULETYPE_DRAW) != 0,
 	      "W3DTreeDraw registered in W3DModuleFactory");
+#endif
 	delete modFactory;
 	std::printf("  [OK] W3DModuleFactory registered W3D draw modules\n");
 

@@ -80,7 +80,7 @@ W3DShroud::W3DShroud(void)
 	m_pSrcTexture=NULL;
 	m_pDstTexture=NULL;
 	m_srcTextureData=NULL;
-	m_srcTexturePitch=NULL;
+	m_srcTexturePitch=0;
 	m_dstTextureWidth=m_numMaxVisibleCellsX=0;
 	m_dstTextureHeight=m_numMaxVisibleCellsY=0;
 	m_boderShroudLevel = (W3DShroudLevel)TheGlobalData->m_shroudAlpha;	//assume border is black

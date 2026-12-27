@@ -1056,6 +1056,19 @@ GlobalData::GlobalData()
 
 	m_keyboardCameraRotateSpeed = 0.1f;
 
+	// Preferences are available before INI loading (including headless startup).
+#ifndef _WIN32
+    const char *xdgData = getenv("XDG_DATA_HOME");
+    const char *home = getenv("HOME");
+    std::filesystem::path userData = (xdgData && *xdgData)
+        ? std::filesystem::path(xdgData)
+        : std::filesystem::path(home && *home ? home : ".") / ".local/share";
+    userData /= "CnCGenerals";
+    std::error_code ec;
+    std::filesystem::create_directories(userData, ec);
+    m_userDataDir = (userData.string() + "/").c_str();
+#endif
+
 }  // end GlobalData
 
 //-------------------------------------------------------------------------------------------------
@@ -1194,17 +1207,7 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	// parse the ini weapon definition
 	ini->initFromINI( TheWritableGlobalData, s_GlobalDataFieldParseTable );
 
-#ifndef _WIN32
-    const char *xdgData = getenv("XDG_DATA_HOME");
-    const char *home = getenv("HOME");
-    std::filesystem::path userData = (xdgData && *xdgData)
-        ? std::filesystem::path(xdgData)
-        : std::filesystem::path(home && *home ? home : ".") / ".local/share";
-    userData /= "CnCGenerals";
-    std::error_code ec;
-    std::filesystem::create_directories(userData, ec);
-    TheWritableGlobalData->m_userDataDir = (userData.string() + "/").c_str();
-#else
+#ifdef _WIN32
 	TheWritableGlobalData->m_userDataDir.clear();
 
 	char temp[_MAX_PATH];

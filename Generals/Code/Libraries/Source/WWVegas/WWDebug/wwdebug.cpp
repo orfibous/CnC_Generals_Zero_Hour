@@ -210,7 +210,7 @@ ProfileFunc	WWDebug_Install_Profile_Stop_Handler(ProfileFunc func)
  * HISTORY:                                                                                    *
  *   2/19/98    GTH : Created.                                                                 *
  *=============================================================================================*/
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || !defined(_WIN32)
 void WWDebug_Printf(const char * format,...)
 {
 	if (_CurMessageHandler != NULL) {
@@ -241,7 +241,7 @@ void WWDebug_Printf(const char * format,...)
  * HISTORY:                                                                                    *
  *   2/19/98    GTH : Created.                                                                 *
  *=============================================================================================*/
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || !defined(_WIN32)
 void WWDebug_Printf_Warning(const char * format,...)
 {
 	if (_CurMessageHandler != NULL) {
@@ -272,7 +272,7 @@ void WWDebug_Printf_Warning(const char * format,...)
  * HISTORY:                                                                                    *
  *   2/19/98    GTH : Created.                                                                 *
  *=============================================================================================*/
-#ifdef WWDEBUG
+#if defined(WWDEBUG) || !defined(_WIN32)
 void WWDebug_Printf_Error(const char * format,...)
 {
 	if (_CurMessageHandler != NULL) {
