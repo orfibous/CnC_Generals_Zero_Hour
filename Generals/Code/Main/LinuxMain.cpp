@@ -40,7 +40,6 @@
 #include "Common/GameAudio.h"
 #include "Common/GameEngine.h"
 #include "Common/GameMemory.h"
-#include "Common/MessageStream.h"
 #include "Common/version.h"
 #include "GameClient/Keyboard.h"
 #include "GameClient/Mouse.h"
@@ -319,9 +318,9 @@ Bool LinuxMainRuntime::serviceLinuxOS( void )
 			case SDL_EVENT_QUIT:
 			case SDL_EVENT_WINDOW_CLOSE_REQUESTED:
 				m_quitRequested = TRUE;
-				if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() && TheMessageStream != NULL )
+				if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() )
 				{
-					TheMessageStream->appendMessage( GameMessage::MSG_META_DEMO_INSTANT_QUIT );
+					TheGameEngine->setQuitting( TRUE );
 				}
 				break;
 
@@ -380,9 +379,9 @@ Bool LinuxMainRuntime::serviceLinuxOS( void )
 		{
 			case SDL_QUIT:
 				m_quitRequested = TRUE;
-				if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() && TheMessageStream != NULL )
+				if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() )
 				{
-					TheMessageStream->appendMessage( GameMessage::MSG_META_DEMO_INSTANT_QUIT );
+					TheGameEngine->setQuitting( TRUE );
 				}
 				break;
 
@@ -390,9 +389,9 @@ Bool LinuxMainRuntime::serviceLinuxOS( void )
 				if ( ev.window.event == SDL_WINDOWEVENT_CLOSE )
 				{
 					m_quitRequested = TRUE;
-					if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() && TheMessageStream != NULL )
+					if ( TheGameEngine != NULL && !TheGameEngine->getQuitting() )
 					{
-						TheMessageStream->appendMessage( GameMessage::MSG_META_DEMO_INSTANT_QUIT );
+						TheGameEngine->setQuitting( TRUE );
 					}
 				}
 				else if ( ev.window.event == SDL_WINDOWEVENT_FOCUS_GAINED )
