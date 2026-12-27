@@ -41,15 +41,15 @@
 struct FieldParse;
 
 // USEFUL DECLARATIONS ////////////////////////////////////////////////////////////////////////////
-enum AudioType
+enum AudioType : int
 {
 	AT_Music,
 	AT_Streaming,
 	AT_SoundEffect
 };
 
-extern char *theAudioPriorityNames[];
-enum AudioPriority
+extern const char *theAudioPriorityNames[];
+enum AudioPriority : int
 {
 	AP_LOWEST,
 	AP_LOW,
@@ -58,7 +58,7 @@ enum AudioPriority
 	AP_CRITICAL
 };
 
-extern char *theSoundTypeNames[];
+extern const char *theSoundTypeNames[];
 enum SoundType
 {
 	ST_UI										= 0x0001,
@@ -72,7 +72,7 @@ enum SoundType
 	ST_EVERYONE							= 0x0100,	
 };
 
-extern char *theAudioControlNames[];
+extern const char *theAudioControlNames[];
 enum AudioControl
 {
 	AC_LOOP									= 0x0001,

@@ -46,11 +46,15 @@
 #define __WEBBROWSER_H__
 
 #include "Common/SubsystemInterface.h"
+#ifdef _WIN32
 #include <atlbase.h>
 #include <windows.h>
 #include <Common/GameMemory.h>
 #include "EABrowserDispatch/BrowserDispatch.h"
 #include "FEBDispatch.h"
+#else
+#include "Common/GameMemory.h"
+#endif
 
 class GameWindow;
 
@@ -76,6 +80,26 @@ public:
 
 
 
+#ifndef _WIN32
+class WebBrowser : public SubsystemInterface {
+public:
+	WebBrowser();
+	virtual ~WebBrowser();
+
+	void init( void );
+	void reset( void );
+	void update( void );
+
+	WebBrowserURL *makeNewURL( AsciiString tag );
+	WebBrowserURL *findURL( AsciiString tag );
+	virtual Bool createBrowserWindow( char *tag, GameWindow *win ) { (void)tag; (void)win; return false; }
+	virtual void closeBrowserWindow( GameWindow *win ) { (void)win; }
+
+protected:
+	WebBrowserURL *m_urlList;
+};
+extern WebBrowser *TheWebBrowser;
+#else
 class WebBrowser :
 		public FEBDispatch<WebBrowser, IBrowserDispatch, &IID_IBrowserDispatch>,
 		public SubsystemInterface
@@ -124,4 +148,5 @@ class WebBrowser :
 	};
 
 extern CComObject<WebBrowser> *TheWebBrowser;
+#endif // _WIN32
 #endif // __WEBBROWSER_H__

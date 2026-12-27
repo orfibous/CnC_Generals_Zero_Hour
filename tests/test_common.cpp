@@ -11,6 +11,7 @@
 #include "Common/QuotedPrintable.h"
 #include "Common/LocalFile.h"
 #include "WWLib/registry.h"
+#include "WWDownload/Registry.h"
 #include <cstdio>
 #include <cstdlib>
 #define TEST_ASSERT(expr) do { \
@@ -139,7 +140,9 @@ static void testCRC() {
 }
 
 static void testSystem() {
+#ifdef DO_COPY_PROTECTION
     TEST_ASSERT(CopyProtect::validate()); TEST_ASSERT(CopyProtect::isLauncherRunning());
+#endif
     CriticalSection cs;
     { ScopedCriticalSection first(&cs); ScopedCriticalSection recursive(&cs); }
     int count=0;
@@ -150,16 +153,50 @@ static void testSystem() {
     const char *old=getenv("CNC_REGISTRY_PATH"); std::string saved=old?old:"";
     setenv("CNC_REGISTRY_PATH",path,1);
     {
+#ifdef CNC_TEST_GENERALS
+        RegistryClass registry("SOFTWARE\\Electronic Arts\\EA Games\\Generals");
+#else
         RegistryClass registry("SOFTWARE\\Electronic Arts\\EA Games\\Command and Conquer Generals Zero Hour");
+#endif
         TEST_ASSERT(registry.Is_Valid());
         registry.Set_String("Language","test-language");
         registry.Set_Int("Version",1234);
         AsciiString value;
         TEST_ASSERT(GetStringFromRegistry("","Language",value)); TEST_ASSERT(value=="test-language");
-        UnsignedInt version=0; TEST_ASSERT(GetUnsignedIntFromRegistry("","Version",version)); TEST_ASSERT(version==1234);
+        UnsignedInt version=0; TEST_ASSERT(GetUnsignedIntFromRegistry(AsciiString(""),AsciiString("Version"),version)); TEST_ASSERT(version==1234);
         TEST_ASSERT(!GetStringFromRegistry("","missing",value));
     }
+    TEST_ASSERT(SetStringInRegistry(std::string(""), std::string("Language"), std::string("changed-language")));
+    TEST_ASSERT(SetUnsignedIntInRegistry(std::string(""), std::string("Version"), UINT32_MAX));
+    std::string language;
+    unsigned int storedVersion = 0;
+    TEST_ASSERT(GetStringFromRegistry(std::string(""), std::string("Language"), language));
+    TEST_ASSERT(language == "changed-language");
+    TEST_ASSERT(GetUnsignedIntFromRegistry(std::string(""), std::string("Version"), storedVersion));
+    TEST_ASSERT(storedVersion == UINT32_MAX);
     unlink(path);
+#ifdef CNC_TEST_GENERALS
+    // Base and Zero Hour must keep separate XDG registry files. The explicit
+    // CNC_REGISTRY_PATH override above must continue to take precedence.
+    char xdgDir[] = "/tmp/gen-common-xdg-XXXXXX";
+    TEST_ASSERT(mkdtemp(xdgDir));
+    const char *oldConfig = getenv("XDG_CONFIG_HOME");
+    const bool hadConfig = oldConfig != nullptr;
+    const std::string savedConfig = oldConfig ? oldConfig : "";
+    setenv("XDG_CONFIG_HOME", xdgDir, 1);
+    TEST_ASSERT(SetStringInRegistry(std::string(""), std::string("Language"), std::string("override")));
+    TEST_ASSERT(!std::filesystem::exists(std::filesystem::path(xdgDir) / "CnCGenerals/registry.ini"));
+    unlink(path);
+    unsetenv("CNC_REGISTRY_PATH");
+    TEST_ASSERT(SetStringInRegistry(std::string(""), std::string("Language"), std::string("xdg-language")));
+    TEST_ASSERT(std::filesystem::exists(std::filesystem::path(xdgDir) / "CnCGenerals/registry.ini"));
+    TEST_ASSERT(!std::filesystem::exists(std::filesystem::path(xdgDir) / "CnCGeneralsZeroHour/registry.ini"));
+    TEST_ASSERT(GetStringFromRegistry(std::string(""), std::string("Language"), language));
+    TEST_ASSERT(language == "xdg-language");
+    std::filesystem::remove_all(xdgDir);
+    if (hadConfig) setenv("XDG_CONFIG_HOME", savedConfig.c_str(), 1); else unsetenv("XDG_CONFIG_HOME");
+    setenv("CNC_REGISTRY_PATH", path, 1);
+#endif
     char dir[]="/tmp/zh-common-files-XXXXXX"; TEST_ASSERT(mkdtemp(dir));
     const std::string native=std::string(dir)+"/MixedCase.txt";
     auto *file=newInstance(TestLocalFile);

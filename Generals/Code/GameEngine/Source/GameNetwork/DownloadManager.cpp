@@ -35,7 +35,11 @@ DownloadManager *TheDownloadManager;
 
 DownloadManager::DownloadManager()
 {
+#ifdef CNC_ENABLE_WWDOWNLOAD
 	m_download = NEW CDownload(this);
+#else
+	m_download = NULL;
+#endif
 	m_wasError = m_sawEnd = false;
 	
 	//Added By Sadullah Nader
@@ -45,8 +49,10 @@ DownloadManager::DownloadManager()
 	
 	//
 
-	m_statusString = TheGameText->fetch("FTP:StatusIdle");
+	if (TheGameText)
+		m_statusString = TheGameText->fetch("FTP:StatusIdle");
 
+#ifdef _WIN32
 	// ----- Initialize Winsock -----
 	m_winsockInit = true;
 	WORD verReq = MAKEWORD(2, 2);
@@ -65,17 +71,24 @@ DownloadManager::DownloadManager()
 			m_winsockInit = false;
 		}
 	}
-
+#else
+	m_winsockInit = false;
+#endif
 }
 
 DownloadManager::~DownloadManager()
 {
+#ifdef CNC_ENABLE_WWDOWNLOAD
 	delete m_download;
+#endif
+	m_download = NULL;
+#ifdef _WIN32
 	if (m_winsockInit)
 	{
 		WSACleanup();
 		m_winsockInit = false;
 	}
+#endif
 }
 
 void DownloadManager::init( void )
@@ -88,12 +101,28 @@ void DownloadManager::reset( void )
 
 HRESULT DownloadManager::update( void )
 {
+#ifdef CNC_ENABLE_WWDOWNLOAD
 	return m_download->PumpMessages();
+#else
+	return S_OK;
+#endif
 }
 
 HRESULT DownloadManager::downloadFile( AsciiString server, AsciiString username, AsciiString password, AsciiString file, AsciiString localfile, AsciiString regkey, Bool tryResume )
 {
+#ifdef CNC_ENABLE_WWDOWNLOAD
 	return m_download->DownloadFile( server.str(), username.str(), password.str(), file.str(), localfile.str(), regkey.str(), tryResume );
+#else
+	(void)server;
+	(void)username;
+	(void)password;
+	(void)file;
+	(void)localfile;
+	(void)regkey;
+	(void)tryResume;
+	OnError( DOWNLOADEVENT_COULDNOTCONNECT );
+	return DOWNLOAD_NETWORKERROR;
+#endif
 }
 
 void DownloadManager::queueFileForDownload( AsciiString server, AsciiString username, AsciiString password, AsciiString file, AsciiString localfile, AsciiString regkey, Bool tryResume )
@@ -130,9 +159,13 @@ HRESULT DownloadManager::downloadNextQueuedFile( void )
 
 AsciiString DownloadManager::getLastLocalFile( void )
 {
+#ifdef CNC_ENABLE_WWDOWNLOAD
 	char buf[256] = "";
 	m_download->GetLastLocalFile(buf, 256);
 	return buf;
+#else
+	return AsciiString::TheEmptyString;
+#endif
 }
 
 HRESULT DownloadManager::OnError( Int error )
@@ -163,7 +196,8 @@ HRESULT DownloadManager::OnError( Int error )
 			s = "FTP:DisconnectError";
 			break;
 	}
-	m_errorString = TheGameText->fetch(s);
+	if (TheGameText)
+		m_errorString = TheGameText->fetch(s);
 	DEBUG_LOG(("DownloadManager::OnError(): %s(%d)\n", s.str(), error));
 	return S_OK;
 }
@@ -218,7 +252,8 @@ HRESULT DownloadManager::OnStatusUpdate( Int status )
 			s = "FTP:StatusDone";
 			break;
 	}
-	m_statusString = TheGameText->fetch(s);
+	if (TheGameText)
+		m_statusString = TheGameText->fetch(s);
 	DEBUG_LOG(("DownloadManager::OnStatusUpdate(): %s(%d)\n", s.str(), status));
 	return S_OK;
 }

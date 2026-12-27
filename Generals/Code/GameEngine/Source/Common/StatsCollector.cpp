@@ -149,6 +149,7 @@ void StatsCollector::collectMsgStats( const GameMessage *msg )
 				++m_buildCommands;
 				break;
 			}
+	default: break;
 	}
 
 }

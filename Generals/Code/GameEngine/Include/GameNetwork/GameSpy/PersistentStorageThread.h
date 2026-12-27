@@ -31,7 +31,11 @@
 #ifndef __PERSISTENTSTORAGETHREAD_H__
 #define __PERSISTENTSTORAGETHREAD_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/gstats/gpersist.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 #define MAX_BUDDY_CHAT_LEN 128
 

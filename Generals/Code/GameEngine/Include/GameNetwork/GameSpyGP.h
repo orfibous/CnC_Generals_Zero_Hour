@@ -31,7 +31,11 @@
 #ifndef __GAMESPYGP_H__
 #define __GAMESPYGP_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/GP/GP.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 void GPRecvBuddyRequestCallback(GPConnection * connection, GPRecvBuddyRequestArg * arg, void * param);
 void GPRecvBuddyMessageCallback(GPConnection * pconnection, GPRecvBuddyMessageArg * arg, void * param);

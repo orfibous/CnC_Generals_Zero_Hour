@@ -31,7 +31,11 @@
 #ifndef __BUDDYTHREAD_H__
 #define __BUDDYTHREAD_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/GP/GP.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 #define MAX_BUDDY_CHAT_LEN 128
 

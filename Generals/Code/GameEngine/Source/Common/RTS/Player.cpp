@@ -1710,7 +1710,7 @@ void Player::killPlayer(void)
 
 	m_isPlayerDead = TRUE; // this is so OCLs don't ever again spawn useful units for us.
 
-	for (it = m_playerTeamPrototypes.begin(); it != m_playerTeamPrototypes.end(); ++it) {
+	for (PlayerTeamList::iterator it = m_playerTeamPrototypes.begin(); it != m_playerTeamPrototypes.end(); ++it) {
 		for (DLINK_ITERATOR<Team> iter = (*it)->iterate_TeamInstanceList(); !iter.done(); iter.advance()) {
 			Team *team = iter.cur();
 			if (!team) {
@@ -3011,6 +3011,7 @@ void Player::changeBattlePlan( BattlePlanStatus plan, Int delta, BattlePlanBonus
 			}
 			break;
 		}
+	default: break;
 	}
 	if( addBonus )
 	{
@@ -3055,6 +3056,7 @@ Int Player::getBattlePlansActiveSpecific( BattlePlanStatus plan ) const
 		{
 			return m_searchAndDestroyBattlePlans;
 		}
+	default: break;
 	}
 	return 0;
 }

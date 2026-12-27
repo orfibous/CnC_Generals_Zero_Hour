@@ -68,6 +68,10 @@ void GetPrecisionTimerTicksPerSec(Int64* t);
 //-------------------------------------------------------------------------------------------------
 __forceinline void GetPrecisionTimer(Int64* t)
 {
+#ifndef _WIN32
+	*t = PlatformGetPerfCounter();
+#else
+
 #ifdef USE_QPF
 	QueryPerformanceCounter((LARGE_INTEGER*)t);
 #else
@@ -81,6 +85,7 @@ __forceinline void GetPrecisionTimer(Int64* t)
 		MOV [ECX], EAX
 		MOV [ECX+4], EDX
 	}
+#endif
 #endif
 }
 #endif

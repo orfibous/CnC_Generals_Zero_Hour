@@ -62,7 +62,9 @@ void GetPrecisionTimerTicksPerSec(Int64* t)
 //-------------------------------------------------------------------------------------------------
 void InitPrecisionTimer()
 {
-#ifdef USE_QPF
+#ifndef _WIN32
+	s_ticksPerSec = PlatformGetPerfFrequency();
+#elif defined(USE_QPF)
 	QueryPerformanceFrequency((LARGE_INTEGER*)&s_ticksPerSec);
 #else
 	// Init the precision timers
@@ -166,7 +168,7 @@ public:
 		{
 			if (m_outputStats[i].first == id) 
 			{
-				m_outputStats.erase(&m_outputStats[i]);
+				m_outputStats.erase(m_outputStats.begin() + i);
 				return;
 			}
 		}

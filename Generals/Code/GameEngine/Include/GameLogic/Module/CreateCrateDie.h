@@ -64,7 +64,7 @@ public:
 
 		static const FieldParse dataFieldParse[] = 
 		{
-			{ "CrateData",	CreateCrateDieModuleData::parseCrateData,		NULL, NULL },
+			{ "CrateData",	CreateCrateDieModuleData::parseCrateData,		NULL, 0 },
 			{ 0, 0, 0, 0 }
 		};
     p.add(dataFieldParse);

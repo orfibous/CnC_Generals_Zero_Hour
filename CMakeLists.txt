@@ -17,7 +17,7 @@ option(CNC_BUILD_GENERALS "Enable base Generals (Generals) targets" OFF)
 option(CNC_BUILD_TOOLS "Enable auxiliary tools under Code/Tools" OFF)
 option(CNC_BUILD_PORTABLE_MODULES "Build already-portable core modules (e.g. EAC compression)" ON)
 
-option(CNC_BUILD_GAMEENGINE "Build Zero Hour headless GameEngine" ON)
+option(CNC_BUILD_GAMEENGINE "Build headless GameEngine modules" ON)
 
 option(CNC_BUILD_WWVEGAS "Build WWVegas runtime libraries" ON)
 option(CNC_BUILD_WW3D2 "Build WW3D2 renderer libraries" ON)
@@ -102,8 +102,11 @@ function(cnc_add_game_tree prefix root_dir)
         include(WWVegas)
     endif()
 
-    if(CNC_BUILD_GAMEENGINE AND prefix STREQUAL "zh")
+    if(CNC_BUILD_GAMEENGINE)
         include(GameEngine)
+    endif()
+
+    if(CNC_BUILD_GAMEENGINE AND prefix STREQUAL "zh")
         if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/LinuxDeviceFS.cmake")
             include(LinuxDeviceFS)
         endif()

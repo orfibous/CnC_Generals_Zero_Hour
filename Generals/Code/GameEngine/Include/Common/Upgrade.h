@@ -40,12 +40,12 @@
 // FORWARD REFERENCES /////////////////////////////////////////////////////////////////////////////
 class Player;
 class UpgradeTemplate;
-enum NameKeyType;
+enum NameKeyType : int;
 class Image;
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
-enum UpgradeStatusType
+enum UpgradeStatusType : int
 {
 	UPGRADE_STATUS_INVALID = 0,
 	UPGRADE_STATUS_IN_PRODUCTION,
@@ -103,7 +103,7 @@ enum UpgradeType
 	NUM_UPGRADE_TYPES,		// keep this last
 };
 #ifdef DEFINE_UPGRADE_TYPE_NAMES
-static Char *UpgradeTypeNames[] = 
+static const char *UpgradeTypeNames[] =
 {
 	"PLAYER",
 	"OBJECT",

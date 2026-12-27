@@ -29,6 +29,9 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#ifndef _WIN32
+#include <filesystem>
+#endif
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameState.h"
@@ -444,6 +447,15 @@ void GameStateMap::xfer( Xfer *xfer )
 // ------------------------------------------------------------------------------------------------
 void GameStateMap::clearScratchPadMaps( void )
 {
+#ifndef _WIN32
+    std::error_code ec;
+    std::filesystem::directory_iterator it(TheGameState->getSaveDirectory().str(),ec),end;
+    for (; !ec && it!=end; it.increment(ec)) {
+        if (it->is_regular_file(ec) && strcasecmp(it->path().extension().c_str(),".map")==0)
+            std::filesystem::remove(it->path(),ec);
+    }
+#else
+
 
 	// remember the current directory
 	char currentDirectory[ _MAX_PATH ];
@@ -509,4 +521,6 @@ void GameStateMap::clearScratchPadMaps( void )
 	// restore our directory to the current directory
 	SetCurrentDirectory( currentDirectory );
 
+
+#endif
 }  // end clearScratchPadMaps

@@ -92,8 +92,8 @@ const FieldParse MapMetaDataReader::m_mapFieldParseTable[] =
 	{ "timestampHi",						INI::parseInt,			NULL,	offsetof( MapMetaDataReader, m_timestamp.m_highTimeStamp ) },
 	{ "displayName",						INI::parseAsciiString,	NULL,	offsetof( MapMetaDataReader, m_asciiDisplayName ) },
 
-	{ "supplyPosition",					parseSupplyPositionCoord3D,	NULL, NULL },
-	{ "techPosition",						parseTechPositionsCoord3D,	NULL, NULL },
+	{ "supplyPosition",					parseSupplyPositionCoord3D,	0, 0 },
+	{ "techPosition",						parseTechPositionsCoord3D,	0, 0 },
 
 	{ "Player_1_Start",					INI::parseCoord3D,	NULL,	offsetof( MapMetaDataReader, m_waypoints ) },
 	{ "Player_2_Start",					INI::parseCoord3D,	NULL,	offsetof( MapMetaDataReader, m_waypoints ) + sizeof(Coord3D) * 1 },

@@ -28,13 +28,19 @@
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 
 // USER INCLUDES //////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
+#include "PreRTS.h"
+#include "Common/UnicodeWire.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "Common/XferCRC.h"
 #include "Common/XferDeepCRC.h"
 #include "Common/crc.h"
 #include "Common/Snapshot.h"
-#include "winsock2.h" // for htonl
+#ifdef _WIN32
+#include "winsock2.h"
+#else
+#include <arpa/inet.h>
+#endif
+// // for htonl
 
 //-------------------------------------------------------------------------------------------------
 //-------------------------------------------------------------------------------------------------
@@ -145,11 +151,14 @@ void XferCRC::xferImplementation( void *data, Int dataSize )
 		return;
 	}
 
-	const UnsignedInt *uintPtr = (const UnsignedInt *) (data);
+	const unsigned char *uintPtr = static_cast<const unsigned char*>(data);
 
 	for (Int i=0 ; i<dataSize/4 ; i++)
 	{
-		addCRC (*uintPtr++);
+		UnsignedInt word;
+        memcpy(&word,uintPtr,sizeof(word));
+        addCRC(word);
+        uintPtr+=sizeof(word);
 	}
 
 	int leftover = dataSize & 3;
@@ -337,8 +346,9 @@ void XferDeepCRC::xferAsciiString( AsciiString *asciiStringData )
 void XferDeepCRC::xferUnicodeString( UnicodeString *unicodeStringData )
 {
 	
+	auto bytes=UnicodeWire::encode(unicodeStringData->str());
 	// sanity
-	if( unicodeStringData->getLength() > 255 )
+	if( bytes.size()/2 > 255 )
 	{
 
 		DEBUG_CRASH(( "XferSave cannot save this unicode string because it's too long.  Change the size of the length header (but be sure to preserve save file compatability\n" ));
@@ -347,11 +357,11 @@ void XferDeepCRC::xferUnicodeString( UnicodeString *unicodeStringData )
 	}  // end if
 
 	// save length of string to follow
-	Byte len = unicodeStringData->getLength();
+	Byte len = bytes.size()/2;
 	xferByte( &len );
 
 	// save string data
 	if( len > 0 )
-		xferUser( (void *)unicodeStringData->str(), sizeof( WideChar ) * len );
+		xferUser(bytes.data(),bytes.size());
 
 }  // end xferUnicodeString

@@ -33,6 +33,7 @@
 #define _GHOSTOBJECT_H_
 
 #include "Lib/BaseType.h"
+#include "Common/Geometry.h"
 #include "Common/Snapshot.h"
 
 // #define DEBUG_FOG_MEMORY	///< this define is used to force object snapshots for all players, not just local player.
@@ -43,8 +44,7 @@
 
 class Object;
 class PartitionData;
-enum GeometryType;
-enum ObjectID;
+enum ObjectID : int;
 
 class GhostObject : public Snapshot
 {

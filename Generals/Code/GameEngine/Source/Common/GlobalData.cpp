@@ -30,7 +30,10 @@
 //#pragma once
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
-#include "PreRTS.h"	// This must go first in EVERY cpp file in the GameEngine
+#include "PreRTS.h"
+#ifndef _WIN32
+#include <filesystem>
+#endif	// This must go first in EVERY cpp file in the GameEngine
 
 #define DEFINE_TERRAIN_LOD_NAMES
 #define DEFINE_TIME_OF_DAY_NAMES
@@ -601,6 +604,21 @@ GlobalData::GlobalData()
 	m_windowed = 0;
 	m_xResolution = 800;
 	m_yResolution = 600;
+#if defined(CNC_PLATFORM_LINUX) || !defined(_WIN32)
+	m_displayMode = 0;            // Borderless Fullscreen default on Linux
+	m_monitorIndex = 0;
+	m_uiScale = 0.0f;             // Auto DPI scaling
+	m_anisotropicFiltering = 16;  // 16x AF default on Linux
+	m_vsyncMode = 1;              // VSync On default
+	m_shadowTargetScale = 2;      // 2x shadow/reflection target scale on Linux
+#else
+	m_displayMode = 1;            // Exclusive Fullscreen legacy default
+	m_monitorIndex = 0;
+	m_uiScale = 0.0f;
+	m_anisotropicFiltering = 0;
+	m_vsyncMode = 1;
+	m_shadowTargetScale = 1;
+#endif
 	m_maxShellScreens = 0;
 	m_useCloudMap = FALSE;
 	m_use3WayTerrainBlends = 1;
@@ -976,7 +994,7 @@ GlobalData::GlobalData()
 	Char buffer[ _MAX_PATH ];
 	CRC exeCRC;
 	GetModuleFileName( NULL, buffer, sizeof( buffer ) );
-	File *fp = TheFileSystem->openFile(buffer, File::READ | File::BINARY);
+	File *fp = TheFileSystem ? TheFileSystem->openFile(buffer, File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;
@@ -993,7 +1011,7 @@ GlobalData::GlobalData()
 		exeCRC.computeCRC( &version, sizeof(UnsignedInt) );
 	}
 	// Add in MP scripts to the EXE CRC, since the game will go out of sync if they change
-	fp = TheFileSystem->openFile("Data\\Scripts\\SkirmishScripts.scb", File::READ | File::BINARY);
+	fp = TheFileSystem ? TheFileSystem->openFile("Data\\Scripts\\SkirmishScripts.scb", File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;
@@ -1004,7 +1022,7 @@ GlobalData::GlobalData()
 		fp->close();
 		fp = NULL;
 	}
-	fp = TheFileSystem->openFile("Data\\Scripts\\MultiplayerScripts.scb", File::READ | File::BINARY);
+	fp = TheFileSystem ? TheFileSystem->openFile("Data\\Scripts\\MultiplayerScripts.scb", File::READ | File::BINARY) : NULL;
 	if (fp != NULL) {
 		unsigned char crcBlock[blockSize];
 		Int amtRead = 0;
@@ -1024,7 +1042,11 @@ GlobalData::GlobalData()
 	m_shouldUpdateTGAToDDS = FALSE;
 	
 	// Default DoubleClickTime to System double click time.
-	m_doubleClickTimeMS = GetDoubleClickTime(); // Note: This is actual MS, not frames.
+	#ifdef _WIN32
+	m_doubleClickTimeMS = GetDoubleClickTime();
+#else
+	m_doubleClickTimeMS = 500;
+#endif // Note: This is actual MS, not frames.
 	
 #ifdef DUMP_PERF_STATS
 	m_dumpPerformanceStatistics = FALSE;
@@ -1172,6 +1194,17 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 	// parse the ini weapon definition
 	ini->initFromINI( TheWritableGlobalData, s_GlobalDataFieldParseTable );
 
+#ifndef _WIN32
+    const char *xdgData = getenv("XDG_DATA_HOME");
+    const char *home = getenv("HOME");
+    std::filesystem::path userData = (xdgData && *xdgData)
+        ? std::filesystem::path(xdgData)
+        : std::filesystem::path(home && *home ? home : ".") / ".local/share";
+    userData /= "CnCGenerals";
+    std::error_code ec;
+    std::filesystem::create_directories(userData, ec);
+    TheWritableGlobalData->m_userDataDir = (userData.string() + "/").c_str();
+#else
 	TheWritableGlobalData->m_userDataDir.clear();
 
 	char temp[_MAX_PATH];
@@ -1184,6 +1217,8 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 		CreateDirectory(temp, NULL);
 		TheWritableGlobalData->m_userDataDir = temp;
 	}
+
+#endif
 
 	// override INI values with user preferences
 	OptionPreferences optionPref;
@@ -1216,5 +1251,16 @@ void GlobalData::parseGameDataDefinition( INI* ini )
 
 	TheWritableGlobalData->m_xResolution = xres;
 	TheWritableGlobalData->m_yResolution = yres;
+
+	// Load modern display & graphics preferences (safe defaults if keys absent)
+	TheWritableGlobalData->m_displayMode = optionPref.getDisplayMode();
+	TheWritableGlobalData->m_monitorIndex = optionPref.getMonitorIndex();
+	TheWritableGlobalData->m_uiScale = optionPref.getUIScale();
+	TheWritableGlobalData->m_anisotropicFiltering = optionPref.getAnisotropicFiltering();
+	TheWritableGlobalData->m_vsyncMode = optionPref.getVSyncMode();
+	TheWritableGlobalData->m_shadowTargetScale = optionPref.getShadowTargetScale();
+	TheWritableGlobalData->m_antiAliasBoxValue = optionPref.getAntiAliasingValue();
+	if (TheWritableGlobalData->m_displayMode == 2)
+		TheWritableGlobalData->m_windowed = TRUE;
 }
 

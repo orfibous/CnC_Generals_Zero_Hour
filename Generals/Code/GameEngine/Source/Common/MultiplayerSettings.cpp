@@ -89,8 +89,6 @@ MultiplayerSettings::MultiplayerSettings()
 	m_showRandomStartPos = TRUE;
 	m_showRandomColor = TRUE;
 	
-	m_observerColor;
-	m_randomColor;
 }  // end MultiplayerSettings
 
 MultiplayerColorDefinition::MultiplayerColorDefinition()

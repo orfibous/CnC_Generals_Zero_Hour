@@ -89,7 +89,7 @@ void DisconnectManager::init() {
 		}
 	}
 
-	for (i = 0; i < MAX_SLOTS; ++i) {
+	for (Int i = 0; i < MAX_SLOTS; ++i) {
 		m_disconnectFrames[i] = 0;
 		m_disconnectFramesReceived[i] = FALSE;
 	}
@@ -132,16 +132,18 @@ void DisconnectManager::update(ConnectionManager *conMgr) {
 				m_pingsSent = 0;
 				m_pingsRecieved = 0;
 
-				// Send the pings
-				if (ThePinger)
+				// Keep the returned list alive while selecting a ping server.
+                const std::list<AsciiString> pingServers = TheGameSpyConfig
+                    ? TheGameSpyConfig->getPingServers() : std::list<AsciiString>();
+				if (ThePinger && !pingServers.empty())
 				{
 					//use next ping server
 					static int serverIndex = 0;
 					serverIndex++;
-					if( serverIndex >= TheGameSpyConfig->getPingServers().size() )
+					if( serverIndex >= pingServers.size() )
 						serverIndex = 0;  //wrap back to first ping server
 
-					std::list<AsciiString>::iterator it = TheGameSpyConfig->getPingServers().begin();
+					std::list<AsciiString>::const_iterator it = pingServers.begin();
 					for( int i = 0;  i < serverIndex;  i++ )
 						it++;
 

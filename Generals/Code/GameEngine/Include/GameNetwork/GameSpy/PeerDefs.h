@@ -31,8 +31,12 @@
 #ifndef __PEERDEFS_H__
 #define __PEERDEFS_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/Peer/Peer.h"
 #include "GameSpy/GP/GP.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 #include "GameClient/Color.h"
 #include "Common/STLTypedefs.h"

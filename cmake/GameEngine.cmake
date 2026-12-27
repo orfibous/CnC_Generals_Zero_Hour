@@ -1,5 +1,5 @@
 # Common runtime sources from GameEngine.dsp; retain the legacy project unchanged.
-add_library(${prefix}_gameengine_common STATIC
+set(gameengine_common_sources
     "${code_dir}/GameEngine/Source/Common/Thing/DrawModule.cpp"
     "${code_dir}/GameEngine/Source/Common/Thing/Module.cpp"
     "${code_dir}/GameEngine/Source/Common/Thing/ModuleFactory.cpp"
@@ -130,6 +130,13 @@ add_library(${prefix}_gameengine_common STATIC
     "${code_dir}/GameEngine/Source/Common/UserPreferences.cpp"
     "${code_dir}/GameEngine/Source/Common/version.cpp"
 )
+# Base Generals has neither the Zero Hour dynamic-audio extension nor its
+# AcademyStats/ObjectStatusTypes sources. Keep the remaining .dsp list intact.
+if(prefix STREQUAL "gen")
+    list(FILTER gameengine_common_sources EXCLUDE REGEX "/(AcademyStats|DynamicAudioEventInfo|ObjectStatusTypes)\\.cpp$")
+endif()
+add_library(${prefix}_gameengine_common STATIC ${gameengine_common_sources})
+
 target_include_directories(${prefix}_gameengine_common PUBLIC
     "${code_dir}/GameEngine/Include"
     "${code_dir}/GameEngine/Include/Precompiled"
@@ -150,6 +157,9 @@ target_compile_options(${prefix}_gameengine_common PRIVATE -ffunction-sections -
 if(BUILD_TESTING)
     add_executable(${prefix}_test_common tests/test_common.cpp)
     target_link_libraries(${prefix}_test_common PRIVATE ${prefix}_gameengine_common)
+    if(prefix STREQUAL "gen")
+        target_compile_definitions(${prefix}_test_common PRIVATE CNC_TEST_GENERALS=1)
+    endif()
     # Clang 21 -O2 -g emits _vtable$ relocations in .debug_addr for GC'd functions;
     # strip debug sections on partial-engine --gc-sections unit tests so GNU ld.bfd links cleanly.
     target_link_options(${prefix}_test_common PRIVATE
@@ -159,13 +169,13 @@ if(BUILD_TESTING)
     set_tests_properties(${prefix}_test_common PROPERTIES TIMEOUT 30)
 endif()
 
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineLogic.cmake")
+if(prefix STREQUAL "zh" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineLogic.cmake")
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineLogic.cmake")
 endif()
 if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineNetwork.cmake")
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineNetwork.cmake")
 endif()
-if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineClient.cmake")
+if(prefix STREQUAL "zh" AND EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineClient.cmake")
     include("${CMAKE_CURRENT_SOURCE_DIR}/cmake/GameEngineClient.cmake")
 endif()
 

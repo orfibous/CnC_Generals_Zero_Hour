@@ -24,7 +24,9 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
-#define WIN32_LEAN_AND_MEAN  // only bare bones windows stuff wanted
+#ifndef _WIN32
+#include <cstdlib>
+#endif
 
 #include "Common/crc.h"
 #include "Common/GameState.h"
@@ -118,6 +120,7 @@ void LANAPI::init( void )
 	
 	m_lastGameopt = "";
 
+#ifdef _WIN32
 	unsigned long bufSize = UNLEN + 1;
 	char userName[UNLEN + 1];
 	if (!GetUserName(userName, &bufSize))
@@ -133,6 +136,18 @@ void LANAPI::init( void )
 		strcpy(computerName, "unknown");
 	}
 	m_hostName = computerName;
+#else
+	const char *envUser = getenv("USER");
+	m_userName = (envUser && envUser[0]) ? envUser : "unknown";
+
+	DWORD bufSize = MAX_COMPUTERNAME_LENGTH + 1;
+	char computerName[MAX_COMPUTERNAME_LENGTH + 1];
+	if (!GetComputerName(computerName, &bufSize))
+	{
+		strcpy(computerName, "unknown");
+	}
+	m_hostName = computerName;
+#endif
 }
 
 void LANAPI::reset( void )
@@ -515,8 +530,7 @@ void LANAPI::update( void )
 			LANMessage msg;
 			fillInLANMessage( &msg );
 			msg.LANMessageType = LANMessage::MSG_REQUEST_GAME_LEAVE;
-			wcsncpy(msg.name, m_currentGame->getPlayerName(0).str(), g_lanPlayerNameLength);
-			msg.name[g_lanPlayerNameLength] = 0;
+			LANCopyWideString(msg.name, g_lanPlayerNameLength, m_currentGame->getPlayerName(0).str());
 			handleRequestGameLeave(&msg, m_currentGame->getIP(0));
 			UnicodeString text;
 			text = TheGameText->fetch("LAN:HostNotResponding");
@@ -534,8 +548,7 @@ void LANAPI::update( void )
 					UnicodeString theStr;
 					theStr.format(TheGameText->fetch("LAN:PlayerDropped"), m_currentGame->getPlayerName(p).str());
 					msg.LANMessageType = LANMessage::MSG_REQUEST_GAME_LEAVE;
-					wcsncpy(msg.name, m_currentGame->getPlayerName(p).str(), g_lanPlayerNameLength);
-					msg.name[g_lanPlayerNameLength] = 0;
+					LANCopyWideString(msg.name, g_lanPlayerNameLength, m_currentGame->getPlayerName(p).str());
 					handleRequestGameLeave(&msg, m_currentGame->getIP(p));
 					OnChat(UnicodeString::TheEmptyString, m_localIP, theStr, LANCHAT_SYSTEM);
 				}
@@ -667,8 +680,7 @@ void LANAPI::RequestGameJoinDirectConnect(UnsignedInt ipaddress)
 	msg.LANMessageType = LANMessage::MSG_REQUEST_GAME_INFO;
 	fillInLANMessage(&msg);
 	msg.PlayerInfo.ip = GetLocalIP();
-	wcsncpy(msg.PlayerInfo.playerName, m_name.str(), m_name.getLength());
-	msg.PlayerInfo.playerName[m_name.getLength()] = 0;
+	LANCopyWideString(msg.PlayerInfo.playerName, g_lanPlayerNameLength, m_name.str());
 
 	sendMessage(&msg, ipaddress);
 
@@ -681,8 +693,7 @@ void LANAPI::RequestGameLeave( void )
 	LANMessage msg;
 	msg.LANMessageType = LANMessage::MSG_REQUEST_GAME_LEAVE;
 	fillInLANMessage( &msg );
-	wcsncpy(msg.GameToLeave.gameName, (m_currentGame)?m_currentGame->getName().str():L"", g_lanGameNameLength);
-	msg.GameToLeave.gameName[g_lanGameNameLength] = 0;
+	LANCopyWideString(msg.GameToLeave.gameName, g_lanGameNameLength, (m_currentGame)?m_currentGame->getName().str():L"");
 	sendMessage(&msg);
 	m_transport->update();  // Send immediately, before OnPlayerLeave below resets everything.
 
@@ -714,8 +725,7 @@ void LANAPI::RequestGameAnnounce( void )
 
 			AsciiString gameOpts = GameInfoToAsciiString(m_currentGame);
 			strncpy(reply.GameInfo.options,gameOpts.str(),m_lanMaxOptionsLength);
-			wcsncpy(reply.GameInfo.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-			reply.GameInfo.gameName[g_lanGameNameLength] = 0;
+			LANCopyWideString(reply.GameInfo.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 			reply.GameInfo.inProgress = m_currentGame->isGameInProgress();
 			reply.GameInfo.isDirectConnect = m_currentGame->getIsDirectConnect();
 
@@ -733,8 +743,7 @@ void LANAPI::RequestAccept( void )
 	fillInLANMessage( &msg );
 	msg.LANMessageType = LANMessage::MSG_SET_ACCEPT;
 	msg.Accept.isAccepted = true;
-	wcsncpy(msg.Accept.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-	msg.Accept.gameName[g_lanGameNameLength] = 0;
+	LANCopyWideString(msg.Accept.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 	sendMessage(&msg);
 }
 
@@ -747,8 +756,7 @@ void LANAPI::RequestHasMap( void )
 	fillInLANMessage( &msg );
 	msg.LANMessageType = LANMessage::MSG_MAP_AVAILABILITY;
 	msg.MapStatus.hasMap = m_currentGame->getSlot(m_currentGame->getLocalSlotNum())->hasMap();
-	wcsncpy(msg.MapStatus.gameName, m_currentGame->getName().str(), g_lanGameNameLength);
-	msg.MapStatus.gameName[g_lanGameNameLength] = 0;
+	LANCopyWideString(msg.MapStatus.gameName, g_lanGameNameLength, m_currentGame->getName().str());
 	CRC mapNameCRC;
 //mapNameCRC.computeCRC(m_currentGame->getMap().str(), m_currentGame->getMap().getLength());
 	AsciiString portableMapName = TheGameState->realMapPathToPortableMapPath(m_currentGame->getMap());
@@ -785,12 +793,10 @@ void LANAPI::RequestChat( UnicodeString message, ChatType format )
 {
 	LANMessage msg;
 	fillInLANMessage( &msg );
-	wcsncpy(msg.Chat.gameName, (m_currentGame)?m_currentGame->getName().str():L"", g_lanGameNameLength);
-	msg.Chat.gameName[g_lanGameNameLength] = 0;
+	LANCopyWideString(msg.Chat.gameName, g_lanGameNameLength, (m_currentGame)?m_currentGame->getName().str():L"");
 	msg.LANMessageType = LANMessage::MSG_CHAT;
 	msg.Chat.chatType = format;
-	wcsncpy(msg.Chat.message, message.str(), g_lanMaxChatLength);
-	msg.Chat.message[g_lanMaxChatLength] = 0;
+	LANCopyWideString(msg.Chat.message, g_lanMaxChatLength, message.str());
 	sendMessage(&msg);
 
 	OnChat(m_name, m_localIP, message, format);
@@ -1080,8 +1086,7 @@ void LANAPI::fillInLANMessage( LANMessage *msg )
 	if (!msg)
 		return;
 
-	wcsncpy(msg->name, m_name.str(), g_lanPlayerNameLength);
-	msg->name[g_lanPlayerNameLength] = 0;
+	LANCopyWideString(msg->name, g_lanPlayerNameLength, m_name.str());
 	strncpy(msg->userName, m_userName.str(), g_lanLoginNameLength);
 	msg->userName[g_lanLoginNameLength] = 0;
 	strncpy(msg->hostName, m_hostName.str(), g_lanHostNameLength);

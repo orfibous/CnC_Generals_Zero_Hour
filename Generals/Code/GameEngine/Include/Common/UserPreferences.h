@@ -120,6 +120,22 @@ public:
 
 	Int	 getCampaignDifficulty(void);
 	void setCampaignDifficulty( Int diff );
+
+	// Modern display & graphics preferences (opt-in, backward-compatible defaults)
+	Int  getDisplayMode(void);                ///< 0=Borderless Fullscreen, 1=Exclusive Fullscreen, 2=Windowed
+	void setDisplayMode(Int mode);
+	Int  getMonitorIndex(void);               ///< 0=Primary monitor
+	void setMonitorIndex(Int index);
+	Real getUIScale(void);                    ///< 0.0f=Auto, or explicit multiplier (1.0f..2.0f)
+	void setUIScale(Real scale);
+	Int  getAnisotropicFiltering(void);       ///< 0, 2, 4, 8, 16
+	void setAnisotropicFiltering(Int level);
+	Int  getVSyncMode(void);                  ///< 0=Off, 1=On, 2=Adaptive
+	void setVSyncMode(Int mode);
+	Int  getShadowTargetScale(void);          ///< 1..4 offscreen shadow/reflection target scale
+	void setShadowTargetScale(Int scale);
+	Int  getAntiAliasingValue(void);          ///< 0, 2, 4, 8 MSAA sample count
+	void setAntiAliasingValue(Int samples);
 };
 
 //-----------------------------------------------------------------------------

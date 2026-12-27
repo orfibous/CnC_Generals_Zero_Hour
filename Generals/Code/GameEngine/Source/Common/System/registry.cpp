@@ -36,6 +36,32 @@
 //#pragma MESSAGE("************************************** WARNING, optimization disabled for debugging purposes")
 #endif
 
+#ifndef _WIN32
+#include "WWLib/registry.h"
+// RegistryClass stores Base Generals settings under XDG_CONFIG_HOME/CnCGenerals
+// (or ~/.config/CnCGenerals), respecting CNC_REGISTRY_PATH when it is set.
+static AsciiString registryPath(AsciiString path) {
+    AsciiString full="SOFTWARE\\Electronic Arts\\EA Games\\Generals";
+    full.concat(path); return full;
+}
+static Bool readString(AsciiString path,AsciiString key,AsciiString& val) {
+    RegistryClass registry(path.str(),false);
+    if (!registry.Is_Valid()) return false;
+    const char sentinel[]="\x01missing\x01";
+    StringClass result;
+    registry.Get_String(key.str(), result, sentinel);
+    if (strcmp(result.Peek_Buffer(),sentinel)==0) return false;
+    val=result.Peek_Buffer(); return true;
+}
+Bool GetStringFromRegistry(AsciiString path,AsciiString key,AsciiString& val) { return readString(registryPath(path),key,val); }
+Bool GetUnsignedIntFromRegistry(AsciiString path,AsciiString key,UnsignedInt& val) {
+    AsciiString text;
+    if(!GetStringFromRegistry(path,key,text)) return false;
+    char* end=nullptr; unsigned long n=strtoul(text.str(),&end,0);
+    if(end==text.str() || *end || n>UINT32_MAX) return false;
+    val=static_cast<UnsignedInt>(n); return true;
+}
+#else
 Bool  getStringFromRegistry(HKEY root, AsciiString path, AsciiString key, AsciiString& val)
 {
 	HKEY handle;
@@ -146,18 +172,19 @@ Bool GetUnsignedIntFromRegistry(AsciiString path, AsciiString key, UnsignedInt& 
 	return getUnsignedIntFromRegistry(HKEY_CURRENT_USER, fullPath.str(), key.str(), val);
 }
 
+#endif // _WIN32
+
 AsciiString GetRegistryLanguage(void)
 {
-	static Bool cached = FALSE;
-	static AsciiString val = "english";
-	if (cached) {
-		return val;
-	} else {
-		cached = TRUE;
-	}
-
-	GetStringFromRegistry("", "Language", val);
-	return val;
+    static bool cached = false;
+    static std::string cachedVal = "english";
+    if (!cached) {
+        AsciiString val(cachedVal.c_str());
+        GetStringFromRegistry("", "Language", val);
+        cachedVal = val.str();
+        cached = true;
+    }
+    return AsciiString(cachedVal.c_str());
 }
 
 AsciiString GetRegistryGameName(void)
@@ -180,3 +207,35 @@ UnsignedInt GetRegistryMapPackVersion(void)
 	GetUnsignedIntFromRegistry("", "MapPackVersion", val);
 	return val;
 }
+
+#ifndef _WIN32
+// WWDownload/Registry.h std::string overloads used by OptionsMenu / Skirmish / ScoreScreen
+bool GetStringFromRegistry(std::string path, std::string key, std::string& val) {
+    AsciiString result;
+    if (!GetStringFromRegistry(AsciiString(path.c_str()), AsciiString(key.c_str()), result))
+        return false;
+    val = result.str();
+    return true;
+}
+bool GetUnsignedIntFromRegistry(std::string path, std::string key, unsigned int& val) {
+    UnsignedInt result = 0;
+    if (!GetUnsignedIntFromRegistry(AsciiString(path.c_str()), AsciiString(key.c_str()), result))
+        return false;
+    val = static_cast<unsigned int>(result);
+    return true;
+}
+bool SetStringInRegistry(std::string path, std::string key, std::string val) {
+    RegistryClass registry(registryPath(AsciiString(path.c_str())).str());
+    if (!registry.Is_Valid()) return false;
+    registry.Set_String(key.c_str(), val.c_str());
+    return true;
+}
+bool SetUnsignedIntInRegistry(std::string path, std::string key, unsigned int val) {
+    RegistryClass registry(registryPath(AsciiString(path.c_str())).str());
+    if (!registry.Is_Valid()) return false;
+    char buf[32];
+    snprintf(buf, sizeof(buf), "%u", val);
+    registry.Set_String(key.c_str(), buf);
+    return true;
+}
+#endif

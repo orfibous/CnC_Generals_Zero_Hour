@@ -24,6 +24,35 @@
 
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
+#ifndef _WIN32
+
+#include "Common/StackDump.h"
+#include <execinfo.h>
+#include <vector>
+AsciiString g_LastErrorDump;
+#if defined(_DEBUG) || defined(_INTERNAL) || defined(IG_DEBUG_STACKTRACE)
+void FillStackAddresses(void **addresses,unsigned count,unsigned skip) {
+    std::vector<void*> frames(size_t(count)+skip+1);
+    int n=backtrace(frames.data(),frames.size());
+    for (unsigned i=0;i<count;++i) addresses[i]=(i+skip+1 < unsigned(n))?frames[i+skip+1]:nullptr;
+}
+void StackDumpFromAddresses(void **addresses,unsigned count,void (*callback)(const char*)) {
+    char **names=backtrace_symbols(addresses,count);
+    if (!names) return;
+    for(unsigned i=0;i<count;++i) { if(callback) callback(names[i]); else fprintf(stderr,"%s\n",names[i]); }
+    free(names);
+}
+void StackDump(void (*callback)(const char*)) { void *frames[64]; int n=backtrace(frames,64); StackDumpFromAddresses(frames,n,callback); }
+void StackDumpFromContext(DWORD,DWORD,DWORD,void (*callback)(const char*)) { StackDump(callback); }
+void GetFunctionDetails(void *pointer,char *name,char *filename,unsigned *line,unsigned *address) {
+    if(name) name[0]=0; if(filename) filename[0]=0; if(line) *line=0;
+    if(address) *address=static_cast<unsigned>(reinterpret_cast<uintptr_t>(pointer));
+}
+void DumpExceptionInfo(unsigned,EXCEPTION_POINTERS*) { StackDump(nullptr); }
+#endif
+
+#else
+
 #if defined(_DEBUG) || defined(_INTERNAL) || defined(IG_DEBUG_STACKTRACE)
 
 #pragma pack(push, 8)
@@ -632,3 +661,5 @@ void DumpExceptionInfo( unsigned int u, EXCEPTION_POINTERS* e_info )
 
 #endif
 
+
+#endif // _WIN32

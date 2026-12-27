@@ -37,6 +37,7 @@
 //#include "GameLogic/Locomotor.h"	// no, do not include this, unless you like long recompiles
 #include "GameLogic/LocomotorSet.h"
 
+class PathfindCell;
 class Bridge;
 class Object;
 class Weapon;

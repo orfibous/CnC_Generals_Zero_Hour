@@ -136,7 +136,7 @@ static const FieldParse audioSettingsFieldParseTable[] =
   { "ZoomMaxDistance",		INI::parseReal,									NULL,							offsetof( AudioSettings, m_zoomMaxDistance ) },
   { "ZoomSoundVolumePercentageAmount",		INI::parsePercentToReal,	NULL,		offsetof( AudioSettings, m_zoomSoundVolumePercentageAmount ) },
 
-	{ NULL, NULL, NULL, NULL }
+	{ NULL, NULL, NULL, 0 }
 };
 
 // Singleton TheAudio /////////////////////////////////////////////////////////////////////////////

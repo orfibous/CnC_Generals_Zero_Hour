@@ -31,7 +31,11 @@
 #ifndef __GAMESPYCHAT_H__
 #define __GAMESPYCHAT_H__
 
+#ifdef CNC_ENABLE_GAMESPY
 #include "GameSpy/Peer/Peer.h"
+#else
+#include "GameNetwork/GameSpy/GameSpyCompat.h"
+#endif
 
 class GameWindow;
 class WindowLayout;

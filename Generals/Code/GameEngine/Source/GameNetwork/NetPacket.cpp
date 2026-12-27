@@ -27,6 +27,35 @@
 #include "PreRTS.h"	// This must go first in EVERY cpp file int the GameEngine
 
 #include "GameNetwork/NetPacket.h"
+#include "Common/UnicodeWire.h"
+
+namespace
+{
+	UnsignedByte getWire16CodeUnitCount(const UnicodeString &text)
+	{
+		std::vector<uint8_t> encoded = UnicodeWire::encode(text.str());
+		size_t codeUnits = encoded.size() / sizeof(UnsignedShort);
+		return static_cast<UnsignedByte>(codeUnits > 255 ? 255 : codeUnits);
+	}
+
+	UnsignedByte writeWire16Text(UnsignedByte *dst, const UnicodeString &text)
+	{
+		std::vector<uint8_t> encoded = UnicodeWire::encode(text.str());
+		size_t codeUnits = encoded.size() / sizeof(UnsignedShort);
+		if (codeUnits > 255)
+			codeUnits = 255;
+		UnsignedByte length = static_cast<UnsignedByte>(codeUnits);
+		if (dst && length > 0)
+			memcpy(dst, encoded.data(), length * sizeof(UnsignedShort));
+		return length;
+	}
+
+	UnicodeString readWire16Text(const UnsignedByte *src, UnsignedByte length)
+	{
+		std::wstring decoded = UnicodeWire::decode(src, static_cast<size_t>(length) * sizeof(UnsignedShort));
+		return UnicodeString(decoded.c_str());
+	}
+}
 #include "GameNetwork/NetCommandMsg.h"
 #include "GameNetwork/NetworkDefs.h"
 #include "GameNetwork/networkutil.h"
@@ -158,7 +187,7 @@ NetPacketList NetPacket::ConstructBigCommandPacketList(NetCommandRef *ref) {
 
 	if (!DoesCommandRequireACommandID(msg->getNetCommandType())) {
 		DEBUG_CRASH(("Trying to wrap a command that doesn't have a unique command ID"));
-		return NULL;
+		return NetPacketList();
 	}
 
 	UnsignedInt bufferSize = GetBufferSizeNeededForCommand(msg);  // need to implement.  I have a drinking problem.
@@ -341,7 +370,7 @@ UnsignedInt NetPacket::GetGameCommandSize(NetCommandMsg *msg) {
 		} else if (type == ARGUMENTDATATYPE_TIMESTAMP) {
 			msglen += arg->getArgCount() * sizeof(UnsignedInt);
 		} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-			msglen += arg->getArgCount() * sizeof(WideChar);
+			msglen += arg->getArgCount() * sizeof(UnsignedShort);
 		}
 		arg = arg->getNext();
 	}
@@ -539,7 +568,7 @@ UnsignedInt NetPacket::GetDisconnectChatCommandSize(NetCommandMsg *msg) {
 
 	++msglen; // the 'D'
 	msglen += sizeof(UnsignedByte); // string msglength
-	UnsignedByte textmsglen = cmdMsg->getText().getLength();
+	UnsignedByte textmsglen = getWire16CodeUnitCount(cmdMsg->getText());
 	msglen += textmsglen * sizeof(UnsignedShort);
 
 	return msglen;
@@ -576,7 +605,7 @@ UnsignedInt NetPacket::GetChatCommandSize(NetCommandMsg *msg) {
 
 	++msglen; // the 'D'
 	msglen += sizeof(UnsignedByte); // string msglength
-	UnsignedByte textmsglen = cmdMsg->getText().getLength();
+	UnsignedByte textmsglen = getWire16CodeUnitCount(cmdMsg->getText());
 	msglen += textmsglen * sizeof(UnsignedShort);
 	msglen += sizeof(Int); // playerMask
 
@@ -926,8 +955,9 @@ void NetPacket::FillBufferWithGameCommand(UnsignedByte *buffer, NetCommandRef *m
 			memcpy(buffer + offset, &(arg.timestamp), sizeof(arg.timestamp));
 			offset += sizeof(arg.timestamp);
 		} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-			memcpy(buffer + offset, &(arg.wChar), sizeof(arg.wChar));
-			offset += sizeof(arg.wChar);
+			UnsignedShort wireChar = static_cast<UnsignedShort>(arg.wChar);
+			memcpy(buffer + offset, &wireChar, sizeof(wireChar));
+			offset += sizeof(wireChar);
 		}
 	}
 
@@ -1433,11 +1463,9 @@ void NetPacket::FillBufferWithDisconnectChatCommand(UnsignedByte *buffer, NetCom
 	buffer[offset] = 'D';
 	++offset;
 	UnicodeString unitext = cmdMsg->getText();
-	UnsignedByte length = unitext.getLength();
+	UnsignedByte length = writeWire16Text(buffer + offset + sizeof(UnsignedByte), unitext);
 	memcpy(buffer + offset, &length, sizeof(UnsignedByte));
 	offset += sizeof(UnsignedByte);
-
-	memcpy(buffer + offset, unitext.str(), length * sizeof(UnsignedShort));
 	offset += length * sizeof(UnsignedShort);
 }
 
@@ -1534,12 +1562,10 @@ void NetPacket::FillBufferWithChatCommand(UnsignedByte *buffer, NetCommandRef *m
 	buffer[offset] = 'D';
 	++offset;
 	UnicodeString unitext = cmdMsg->getText();
-	UnsignedByte length = unitext.getLength();
 	Int playerMask = cmdMsg->getPlayerMask();
+	UnsignedByte length = writeWire16Text(buffer + offset + sizeof(UnsignedByte), unitext);
 	memcpy(buffer + offset, &length, sizeof(UnsignedByte));
 	offset += sizeof(UnsignedByte);
-
-	memcpy(buffer + offset, unitext.str(), length * sizeof(UnsignedShort));
 	offset += length * sizeof(UnsignedShort);
 
 	memcpy(buffer + offset, &playerMask, sizeof(Int));
@@ -3264,11 +3290,9 @@ Bool NetPacket::addDisconnectChatCommand(NetCommandRef *msg) {
 		m_packet[m_packetLen] = 'D';
 		++m_packetLen;
 		UnicodeString unitext = cmdMsg->getText();
-		UnsignedByte length = unitext.getLength();
+		UnsignedByte length = writeWire16Text(m_packet + m_packetLen + sizeof(UnsignedByte), unitext);
 		memcpy(m_packet + m_packetLen, &length, sizeof(UnsignedByte));
 		m_packetLen += sizeof(UnsignedByte);
-
-		memcpy(m_packet + m_packetLen, unitext.str(), length * sizeof(UnsignedShort));
 		m_packetLen += length * sizeof(UnsignedShort);
 
 //		DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("NetPacket - added disconnect chat command\n"));
@@ -3302,7 +3326,7 @@ Bool NetPacket::isRoomForDisconnectChatMessage(NetCommandRef *msg) {
 
 	++len; // the 'D'
 	len += sizeof(UnsignedByte); // string length
-	UnsignedByte textLen = cmdMsg->getText().getLength();
+	UnsignedByte textLen = getWire16CodeUnitCount(cmdMsg->getText());
 	len += textLen * sizeof(UnsignedShort);
 	if ((len + m_packetLen) > MAX_PACKET_SIZE) {
 		return FALSE;
@@ -3377,12 +3401,10 @@ Bool NetPacket::addChatCommand(NetCommandRef *msg) {
 		m_packet[m_packetLen] = 'D';
 		++m_packetLen;
 		UnicodeString unitext = cmdMsg->getText();
-		UnsignedByte length = unitext.getLength();
 		Int playerMask = cmdMsg->getPlayerMask();
+		UnsignedByte length = writeWire16Text(m_packet + m_packetLen + sizeof(UnsignedByte), unitext);
 		memcpy(m_packet + m_packetLen, &length, sizeof(UnsignedByte));
 		m_packetLen += sizeof(UnsignedByte);
-
-		memcpy(m_packet + m_packetLen, unitext.str(), length * sizeof(UnsignedShort));
 		m_packetLen += length * sizeof(UnsignedShort);
 
 		memcpy(m_packet + m_packetLen, &playerMask, sizeof(Int));
@@ -3427,7 +3449,7 @@ Bool NetPacket::isRoomForChatMessage(NetCommandRef *msg) {
 
 	++len; // the 'D'
 	len += sizeof(UnsignedByte); // string length
-	UnsignedByte textLen = cmdMsg->getText().getLength();
+	UnsignedByte textLen = getWire16CodeUnitCount(cmdMsg->getText());
 	len += textLen * sizeof(UnsignedShort);
 	len += sizeof(Int); // playerMask
 	if ((len + m_packetLen) > MAX_PACKET_SIZE) {
@@ -4850,8 +4872,9 @@ void NetPacket::writeGameMessageArgumentToPacket(GameMessageArgumentDataType typ
 		memcpy(m_packet + m_packetLen, &(arg.timestamp), sizeof(arg.timestamp));
 		m_packetLen += sizeof(arg.timestamp);
 	} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-		memcpy(m_packet + m_packetLen, &(arg.wChar), sizeof(arg.wChar));
-		m_packetLen += sizeof(arg.wChar);
+		UnsignedShort wireChar = static_cast<UnsignedShort>(arg.wChar);
+		memcpy(m_packet + m_packetLen, &wireChar, sizeof(wireChar));
+		m_packetLen += sizeof(wireChar);
 	}
 }
 
@@ -4914,7 +4937,7 @@ Bool NetPacket::isRoomForGameMessage(NetCommandRef *msg, GameMessage *gmsg) {
 		} else if (type == ARGUMENTDATATYPE_TIMESTAMP) {
 			msglen += arg->getArgCount() * sizeof(UnsignedInt);
 		} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
-			msglen += arg->getArgCount() * sizeof(WideChar);
+			msglen += arg->getArgCount() * sizeof(UnsignedShort);
 		}
 		arg = arg->getNext();
 	}
@@ -5083,6 +5106,8 @@ NetCommandList * NetPacket::getCommandList() {
 				DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("read frame resend request message from player %d\n", playerID));
 				msg = readFrameResendRequestMessage(m_packet, i);
 				break;
+            default:
+                break;
 			}
 
 			if (msg == NULL) {
@@ -5239,7 +5264,7 @@ NetCommandMsg * NetPacket::readGameMessage(UnsignedByte *data, Int &i)
 		lasttype = parserArgType->getType();
 		argsLeftForType = parserArgType->getArgCount();
 	}
-	for (j = 0; j < totalArgCount; ++j) {
+	for (Int j = 0; j < totalArgCount; ++j) {
 		readGameMessageArgumentFromPacket(lasttype, msg, data, i);
 
 		--argsLeftForType;
@@ -5337,10 +5362,10 @@ void NetPacket::readGameMessageArgumentFromPacket(GameMessageArgumentDataType ty
 		msg->addArgument(type, arg);
 	} else if (type == ARGUMENTDATATYPE_WIDECHAR) {
 		GameMessageArgumentType arg;
-		WideChar c;
-		memcpy(&c, data + i, sizeof(c));
-		i += sizeof(c);
-		arg.wChar = c;
+		UnsignedShort wireChar = 0;
+		memcpy(&wireChar, data + i, sizeof(wireChar));
+		i += sizeof(wireChar);
+		arg.wChar = static_cast<WideChar>(wireChar);
 		msg->addArgument(type, arg);
 	}
 }
@@ -5560,16 +5585,11 @@ NetCommandMsg * NetPacket::readPacketRouterAckMessage(UnsignedByte *data, Int &i
 NetCommandMsg * NetPacket::readDisconnectChatMessage(UnsignedByte *data, Int &i) {
 	NetDisconnectChatCommandMsg *msg = newInstance(NetDisconnectChatCommandMsg);
 
-	UnsignedShort text[256];
 	UnsignedByte length;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text, data + i, length * sizeof(UnsignedShort));
+	UnicodeString unitext = readWire16Text(data + i, length);
 	i += length * sizeof(UnsignedShort);
-	text[length] = 0;
-
-	UnicodeString unitext;
-	unitext.set(text);
 
 	//DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("NetPacket::readDisconnectChatMessage - read message, message is %ls\n", unitext.str()));
 
@@ -5583,20 +5603,14 @@ NetCommandMsg * NetPacket::readDisconnectChatMessage(UnsignedByte *data, Int &i)
 NetCommandMsg * NetPacket::readChatMessage(UnsignedByte *data, Int &i) {
 	NetChatCommandMsg *msg = newInstance(NetChatCommandMsg);
 
-	UnsignedShort text[256];
 	UnsignedByte length;
 	Int playerMask;
 	memcpy(&length, data + i, sizeof(UnsignedByte));
 	++i;
-	memcpy(text, data + i, length * sizeof(UnsignedShort));
+	UnicodeString unitext = readWire16Text(data + i, length);
 	i += length * sizeof(UnsignedShort);
-	text[length] = 0;
 	memcpy(&playerMask, data + i, sizeof(Int));
 	i += sizeof(Int);
-
-
-	UnicodeString unitext;
-	unitext.set(text);
 
 	//DEBUG_LOG_LEVEL(DEBUG_LEVEL_NET, ("NetPacket::readChatMessage - read message, message is %ls\n", unitext.str()));
 

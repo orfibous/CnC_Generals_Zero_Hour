@@ -36,9 +36,9 @@
 #include "GameLogic/Module/AIUpdate.h"
 #include "GameLogic/WeaponBonusConditionFlags.h"
 #include "Common/INI.h"
+#include "GameClient/ParticleSys.h"
 #include "WWMath/matrix3d.h"
 
-enum ParticleSystemID;
 class FXList;
 
 

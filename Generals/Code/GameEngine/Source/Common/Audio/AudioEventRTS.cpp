@@ -492,6 +492,7 @@ void AudioEventRTS::advanceNextPlayPortion( void )
 		case PP_Decay:
 			m_portionToPlayNext = PP_Done;
 			break;
+	default: break;
 	}
 }
 

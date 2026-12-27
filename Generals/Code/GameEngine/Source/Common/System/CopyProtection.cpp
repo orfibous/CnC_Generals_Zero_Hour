@@ -29,6 +29,20 @@
 
 #include "PreRTS.h"
 
+#ifndef _WIN32
+
+#include "Common/CopyProtection.h"
+#ifdef DO_COPY_PROTECTION
+LPVOID CopyProtect::s_protectedData = nullptr;
+Bool CopyProtect::isLauncherRunning() { return true; }
+Bool CopyProtect::notifyLauncher() { return true; }
+void CopyProtect::checkForMessage(UINT,LPARAM) {}
+Bool CopyProtect::validate() { return true; }
+void CopyProtect::shutdown() {}
+#endif
+
+#else
+
 #include "Common/CopyProtection.h"
 
 #ifndef DO_COPY_PROTECTION
@@ -231,3 +245,5 @@ void CopyProtect::shutdown(void)
 }
 
 #endif // DO_COPY_PROTECTION
+
+#endif // _WIN32

@@ -31,8 +31,59 @@
 #ifndef __DOWNLOADMANAGER_H__
 #define __DOWNLOADMANAGER_H__
 
+#ifdef CNC_ENABLE_WWDOWNLOAD
 #include "WWDownload/downloaddefs.h"
 #include "WWDownload/Download.h"
+#else
+#ifndef S_OK
+#define S_OK ((HRESULT)0)
+#endif
+#ifndef E_FAIL
+#define E_FAIL ((HRESULT)0x80004005L)
+#endif
+
+#define DOWNLOADSTATUS_NONE				0
+#define DOWNLOADSTATUS_GO					1
+#define DOWNLOADSTATUS_CONNECTING		2
+#define DOWNLOADSTATUS_LOGGINGIN			3
+#define DOWNLOADSTATUS_FINDINGFILE		4
+#define DOWNLOADSTATUS_QUERYINGRESUME	5
+#define DOWNLOADSTATUS_DOWNLOADING		6
+#define DOWNLOADSTATUS_DISCONNECTING	7
+#define DOWNLOADSTATUS_FINISHING			8
+#define DOWNLOADSTATUS_DONE				0
+
+#define DOWNLOAD_SUCCEEDED		S_OK
+#define DOWNLOAD_PARAMERROR		E_FAIL
+#define DOWNLOAD_STATUSERROR	E_FAIL
+#define DOWNLOAD_NETWORKERROR	E_FAIL
+#define DOWNLOAD_FILEERROR		E_FAIL
+#define DOWNLOAD_REENTERERROR	E_FAIL
+
+#define DOWNLOADEVENT_SUCCEEDED		S_OK
+#define DOWNLOADEVENT_FAILED		E_FAIL
+#define DOWNLOADEVENT_RESUME		S_OK
+#define DOWNLOADEVENT_DONOTRESUME	E_FAIL
+
+#define DOWNLOADEVENT_NOSUCHSERVER			1
+#define DOWNLOADEVENT_COULDNOTCONNECT		2
+#define DOWNLOADEVENT_LOGINFAILED			3
+#define DOWNLOADEVENT_NOSUCHFILE			4
+#define DOWNLOADEVENT_LOCALFILEOPENFAILED	5
+#define DOWNLOADEVENT_TCPERROR				6
+#define DOWNLOADEVENT_DISCONNECTERROR		7
+
+class IDownload
+{
+public:
+	virtual ~IDownload() {}
+	virtual HRESULT OnError( int error ) = 0;
+	virtual HRESULT OnEnd() = 0;
+	virtual HRESULT OnQueryResume() = 0;
+	virtual HRESULT OnProgressUpdate( int bytesread, int totalsize, int timetaken, int timeleft ) = 0;
+	virtual HRESULT OnStatusUpdate( int status ) = 0;
+};
+#endif // CNC_ENABLE_WWDOWNLOAD
 
 class CDownload;
 class QueuedDownload

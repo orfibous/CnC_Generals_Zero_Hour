@@ -76,6 +76,11 @@ Transport::Transport(void)
 {
 	m_winsockInit = false;
 	m_udpsock = NULL;
+	m_port = 0;
+	m_useLatency = false;
+	m_usePacketLoss = false;
+	m_statisticsSlot = 0;
+	m_lastSecond = 0;
 }
 
 Transport::~Transport(void)
@@ -90,6 +95,7 @@ Bool Transport::init( AsciiString ip, UnsignedShort port )
 
 Bool Transport::init( UnsignedInt ip, UnsignedShort port )
 {
+#ifdef _WIN32
 	// ----- Initialize Winsock -----
 	if (!m_winsockInit)
 	{
@@ -107,6 +113,7 @@ Bool Transport::init( UnsignedInt ip, UnsignedShort port )
 		}
 		m_winsockInit = true;
 	}
+#endif
 
 	// ------- Bind our port --------
 	if (m_udpsock)
@@ -117,7 +124,7 @@ Bool Transport::init( UnsignedInt ip, UnsignedShort port )
 		return false;
 	
 	int retval = -1;
-	time_t now = timeGetTime();
+	UnsignedInt now = timeGetTime();
 	while ((retval != 0) && ((timeGetTime() - now) < 1000)) {
 		retval = m_udpsock->Bind(ip, port);
 	}
@@ -139,7 +146,7 @@ Bool Transport::init( UnsignedInt ip, UnsignedShort port )
 		m_delayedInBuffer[i].message.length = 0;
 #endif
 	}
-	for (i=0; i<MAX_TRANSPORT_STATISTICS_SECONDS; ++i)
+	for (int i=0; i<MAX_TRANSPORT_STATISTICS_SECONDS; ++i)
 	{
 		m_incomingBytes[i] = 0;
 		m_outgoingBytes[i] = 0;
@@ -151,13 +158,20 @@ Bool Transport::init( UnsignedInt ip, UnsignedShort port )
 	m_statisticsSlot = 0;
 	m_lastSecond = timeGetTime();
 
-	m_port = port;
+	UnsignedInt boundIP = 0;
+	UnsignedShort boundPort = port;
+	if (m_udpsock->getLocalAddr(boundIP, boundPort) == UDP::OK && boundPort != 0)
+		m_port = boundPort;
+	else
+		m_port = port;
 
+	m_useLatency = false;
+	m_usePacketLoss = false;
 #if defined(_DEBUG) || defined(_INTERNAL)
-	if (TheGlobalData->m_latencyAverage > 0 || TheGlobalData->m_latencyNoise)
+	if (TheGlobalData && (TheGlobalData->m_latencyAverage > 0 || TheGlobalData->m_latencyNoise))
 		m_useLatency = true;
 
-	if (TheGlobalData->m_packetLoss)
+	if (TheGlobalData && TheGlobalData->m_packetLoss)
 		m_usePacketLoss = true;
 #endif
 
@@ -172,11 +186,13 @@ void Transport::reset( void )
 		m_udpsock = NULL;
 	}
 
+#ifdef _WIN32
 	if (m_winsockInit)
 	{
 		WSACleanup();
 		m_winsockInit = false;
 	}
+#endif
 }
 
 Bool Transport::update( void )
@@ -186,12 +202,20 @@ Bool Transport::update( void )
 	{
 		retval = FALSE;
 	}
+#ifdef _WIN32
 	DEBUG_ASSERTLOG(retval, ("WSA error is %s\n", GetWSAErrorString(WSAGetLastError()).str()));
+#else
+	DEBUG_ASSERTLOG(retval, ("Socket error is %s\n", GetWSAErrorString(errno).str()));
+#endif
 	if (doSend() == FALSE && m_udpsock && m_udpsock->GetStatus() == UDP::ADDRNOTAVAIL)
 	{
 		retval = FALSE;
 	}
+#ifdef _WIN32
 	DEBUG_ASSERTLOG(retval, ("WSA error is %s\n", GetWSAErrorString(WSAGetLastError()).str()));
+#else
+	DEBUG_ASSERTLOG(retval, ("Socket error is %s\n", GetWSAErrorString(errno).str()));
+#endif
 	return retval;
 }
 
@@ -342,10 +366,10 @@ Bool Transport::doRecv()
 						now + TheGlobalData->m_latencyAverage +
 						(Int)(TheGlobalData->m_latencyAmplitude * sin(now * TheGlobalData->m_latencyPeriod)) +
 						GameClientRandomValue(-TheGlobalData->m_latencyNoise, TheGlobalData->m_latencyNoise);
-					m_delayedInBuffer[i].message.length = incomingMessage.length;
-					m_delayedInBuffer[i].message.addr = ntohl(from.sin_addr.S_un.S_addr);
-					m_delayedInBuffer[i].message.port = ntohs(from.sin_port);
 					memcpy(&m_delayedInBuffer[i].message, buf, len);
+					m_delayedInBuffer[i].message.length = incomingMessage.length;
+					m_delayedInBuffer[i].message.addr = ntohl(from.sin_addr.s_addr);
+					m_delayedInBuffer[i].message.port = ntohs(from.sin_port);
 					break;
 				}
 			}
@@ -355,10 +379,10 @@ Bool Transport::doRecv()
 				if (m_inBuffer[i].length == 0)
 				{
 					// Empty slot; use it
-					m_inBuffer[i].length = incomingMessage.length;
-					m_inBuffer[i].addr = ntohl(from.sin_addr.S_un.S_addr);
-					m_inBuffer[i].port = ntohs(from.sin_port);
 					memcpy(&m_inBuffer[i], buf, len);
+					m_inBuffer[i].length = incomingMessage.length;
+					m_inBuffer[i].addr = ntohl(from.sin_addr.s_addr);
+					m_inBuffer[i].port = ntohs(from.sin_port);
 					break;
 				}
 #if defined(_DEBUG) || defined(_INTERNAL)

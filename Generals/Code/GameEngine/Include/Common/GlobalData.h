@@ -42,12 +42,12 @@
 
 // FORWARD DECLARATIONS ///////////////////////////////////////////////////////////////////////////
 struct FieldParse;
-typedef enum _TerrainLOD;
+enum _TerrainLOD : int;
 class GlobalData;
 class INI;
 class WeaponBonusSet;
-enum BodyDamageType;
-enum AIDebugOptions;
+enum BodyDamageType : int;
+enum AIDebugOptions : int;
 
 // PUBLIC /////////////////////////////////////////////////////////////////////////////////////////
 
@@ -99,6 +99,13 @@ public:
 	Bool m_windowed;
 	Int m_xResolution;
 	Int m_yResolution;
+	// Modern display & graphics settings (opt-in via Options.ini)
+	Int m_displayMode;              ///< 0=Borderless Fullscreen, 1=Exclusive Fullscreen, 2=Windowed
+	Int m_monitorIndex;             ///< 0=Primary display
+	Real m_uiScale;                 ///< 0.0f=Auto, or explicit scale (1.0f..2.0f)
+	Int m_anisotropicFiltering;     ///< 0, 2, 4, 8, 16
+	Int m_vsyncMode;                ///< 0=Off, 1=On, 2=Adaptive
+	Int m_shadowTargetScale;        ///< 1..4 offscreen shadow/reflection target scale
 	Int m_maxShellScreens;  ///< this many shells layouts can be loaded at once
 	Bool m_useCloudMap;
 	Int  m_use3WayTerrainBlends;	///< 0 is none, 1 is normal, 2 is debug.

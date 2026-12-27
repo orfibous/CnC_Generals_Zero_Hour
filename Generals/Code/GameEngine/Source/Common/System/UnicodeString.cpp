@@ -52,6 +52,35 @@
 //#pragma MESSAGE("************************************** WARNING, optimization disabled for debugging purposes")
 #endif
 
+#ifndef _WIN32
+// MSVC's wide printf treats %s/%c as wide and %S/%C as narrow. POSIX
+// requires an l modifier for wide strings/characters. Preserve explicit h/l.
+static std::wstring nativeWideFormat(const wchar_t *format)
+{
+    std::wstring result;
+    for (size_t i=0;format[i];++i) {
+        result+=format[i];
+        if (format[i]!=L'%') continue;
+        ++i;
+        if (!format[i]) break;
+        if (format[i]==L'%') { result+=L'%'; continue; }
+        while (format[i] && wcschr(L"-+ #0'0123456789.*$",format[i])) result+=format[i++];
+        bool length=false;
+        while (format[i] && wcschr(L"hljztLIw",format[i])) {
+            length=true;
+            result+=(format[i]==L'w'?L'l':format[i]); ++i;
+        }
+        if (!format[i]) break;
+        wchar_t conversion=format[i];
+        if (!length && (conversion==L's' || conversion==L'c')) result+=L'l';
+        if (conversion==L'S') conversion=L's';
+        if (conversion==L'C') conversion=L'c';
+        result+=conversion;
+    }
+    return result;
+}
+#endif
+
 // -----------------------------------------------------
 
 /*static*/ UnicodeString UnicodeString::TheEmptyString;
@@ -86,16 +115,25 @@ void UnicodeString::ensureUniqueBufferOfSize(int numCharsNeeded, Bool preserveDa
 			m_data->m_numCharsAllocated >= numCharsNeeded)
 	{
 		// no buffer manhandling is needed (it's already large enough, and unique to us)
+		// Use memmove because strToCopy / strToCat may alias inside m_data->peek() (e.g. trim()).
 		if (strToCopy)
-			wcscpy(m_data->peek(), strToCopy);
+			memmove(m_data->peek(), strToCopy, (wcslen(strToCopy) + 1) * sizeof(WideChar));
 		if (strToCat)
-			wcscat(m_data->peek(), strToCat);
+		{
+			WideChar* dst = m_data->peek();
+			size_t dstLen = wcslen(dst);
+			size_t catLen = wcslen(strToCat);
+			memmove(dst + dstLen, strToCat, (catLen + 1) * sizeof(WideChar));
+		}
 		return;
 	}
 
 	int minBytes = sizeof(UnicodeStringData) + numCharsNeeded*sizeof(WideChar);
 	if (minBytes > MAX_LEN)
 		throw ERROR_OUT_OF_MEMORY;
+
+	if (TheDynamicMemoryAllocator == NULL)
+		preMainInitMemoryManager();
 
 	int actualBytes = TheDynamicMemoryAllocator->getActualAllocationSize(minBytes);
 	UnicodeStringData* newData = (UnicodeStringData*)TheDynamicMemoryAllocator->allocateBytesDoNotZero(actualBytes, "STR_UnicodeString::ensureUniqueBufferOfSize");
@@ -309,7 +347,11 @@ void UnicodeString::format_va(const UnicodeString& format, va_list args)
 {
 	validate();
 	WideChar buf[MAX_FORMAT_BUF_LEN];
-  if (_vsnwprintf(buf, sizeof(buf)/sizeof(WideChar)-1, format.str(), args) < 0)
+#ifdef _WIN32
+  if (_vsnwprintf(buf, sizeof(buf)/sizeof(WideChar), format.str(), args) < 0)
+#else
+  if (vswprintf(buf, sizeof(buf)/sizeof(WideChar), nativeWideFormat(format.str()).c_str(), args) < 0)
+#endif
 			throw ERROR_OUT_OF_MEMORY;
 	set(buf);
 	validate();
@@ -320,7 +362,11 @@ void UnicodeString::format_va(const WideChar* format, va_list args)
 {
 	validate();
 	WideChar buf[MAX_FORMAT_BUF_LEN];
-  if (_vsnwprintf(buf, sizeof(buf)/sizeof(WideChar)-1, format, args) < 0)
+#ifdef _WIN32
+  if (_vsnwprintf(buf, sizeof(buf)/sizeof(WideChar), format, args) < 0)
+#else
+  if (vswprintf(buf, sizeof(buf)/sizeof(WideChar), nativeWideFormat(format).c_str(), args) < 0)
+#endif
 			throw ERROR_OUT_OF_MEMORY;
 	set(buf);
 	validate();
@@ -347,7 +393,7 @@ Bool UnicodeString::nextToken(UnicodeString* tok, UnicodeString delimiters)
 	{
 		Int len = end - start;
 		WideChar* tmp = tok->getBufferForRead(len + 1);
-		memcpy(tmp, start, len*2);
+		memcpy(tmp, start, len*sizeof(WideChar));
 		tmp[len] = 0;
 
 		this->set(end);

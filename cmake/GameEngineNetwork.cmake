@@ -1,4 +1,6 @@
-# GameNetwork runtime library (Phase 3B Linux native port).
+# GameNetwork runtime library for Zero Hour and Base Generals.
+# Both legacy .dsp files list the same 30 LAN/Core + browser sources below.
+# The 19 GameSpy SDK sources are replaced by one offline stub when disabled.
 # Included from cmake/GameEngine.cmake with ${prefix} and ${code_dir} set.
 
 option(CNC_ENABLE_GAMESPY "Enable legacy GameSpy online SDK integration" OFF)

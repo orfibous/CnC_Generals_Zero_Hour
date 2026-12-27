@@ -37,9 +37,9 @@
 #include "GameLogic/Module/UpdateModule.h"
 #include "GameLogic/Module/DieModule.h"
 #include "Common/INI.h"
+#include "GameClient/ParticleSys.h"
 #include "WWMath/matrix3d.h"
 
-enum ParticleSystemID;
 class FXList;
 
 //-------------------------------------------------------------------------------------------------

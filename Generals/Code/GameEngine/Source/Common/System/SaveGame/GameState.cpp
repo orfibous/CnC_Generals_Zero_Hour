@@ -29,6 +29,9 @@
 
 // INCLUDES ///////////////////////////////////////////////////////////////////////////////////////
 #include "PreRTS.h"
+#ifndef _WIN32
+#include <filesystem>
+#endif
 #include "Common/file.h"
 #include "Common/FileSystem.h"
 #include "Common/GameEngine.h"
@@ -212,6 +215,15 @@ GameState::SnapshotBlock *GameState::findBlockInfoByToken( AsciiString token, Sn
 ///////////////////////////////////////////////////////////////////////////////////////////////////
 UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal) 
 {
+#ifndef _WIN32
+    wchar_t buffer[256];
+    struct tm tm = {};
+    tm.tm_year=timeVal.wYear-1900; tm.tm_mon=timeVal.wMonth-1; tm.tm_mday=timeVal.wDay;
+    tm.tm_hour=timeVal.wHour; tm.tm_min=timeVal.wMinute; tm.tm_sec=timeVal.wSecond;
+    if (!wcsftime(buffer,256,L"%x",&tm)) buffer[0]=0;
+    return UnicodeString(buffer);
+#else
+
 	// setup date buffer for local region date format
 	#define DATE_BUFFER_SIZE 256
 	OSVERSIONINFO	osvi;
@@ -240,10 +252,21 @@ UnicodeString getUnicodeDateBuffer(SYSTEMTIME timeVal)
 	displayDateBuffer.set(dateBuffer);
 	return displayDateBuffer;
 	//displayDateBuffer.format( L"%ls", dateBuffer );
+
+#endif
 }															
 
 UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal) 
 {
+#ifndef _WIN32
+    wchar_t buffer[256];
+    struct tm tm = {};
+    tm.tm_year=timeVal.wYear-1900; tm.tm_mon=timeVal.wMonth-1; tm.tm_mday=timeVal.wDay;
+    tm.tm_hour=timeVal.wHour; tm.tm_min=timeVal.wMinute; tm.tm_sec=timeVal.wSecond;
+    if (!wcsftime(buffer,256,L"%H:%M",&tm)) buffer[0]=0;
+    return UnicodeString(buffer);
+#else
+
 	// setup time buffer for local region time format
 	UnicodeString displayTimeBuffer;
 	OSVERSIONINFO	osvi;
@@ -273,6 +296,8 @@ UnicodeString getUnicodeTimeBuffer(SYSTEMTIME timeVal)
 								 sizeof(timeBuffer) );
 	displayTimeBuffer.set(timeBuffer);
 	return displayTimeBuffer;
+
+#endif
 }
 
 
@@ -789,7 +814,7 @@ Bool GameState::isInSaveDirectory(const AsciiString& path) const
 // ------------------------------------------------------------------------------------------------
 AsciiString GameState::getMapLeafName(const AsciiString& in) const
 {
-	char* p = strrchr(in.str(), '\\');
+	const char* p = strrchr(in.str(), '\\');
 	if (p)
 	{
 		//
@@ -1248,6 +1273,17 @@ void GameState::populateSaveGameListbox( GameWindow *listbox, SaveLoadLayoutType
 // ------------------------------------------------------------------------------------------------
 void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userData )
 {
+#ifndef _WIN32
+    if (!callback) return;
+    std::error_code ec;
+    std::filesystem::directory_iterator it(getSaveDirectory().str(),ec), end;
+    for (; !ec && it!=end; it.increment(ec)) {
+        if (!it->is_regular_file(ec)) continue;
+        auto path=it->path();
+        if (strcasecmp(path.extension().c_str(),".sav")==0) callback(AsciiString(path.filename().c_str()),userData);
+    }
+#else
+
 
 	// sanity
 	if( callback == NULL )
@@ -1314,6 +1350,8 @@ void GameState::iterateSaveFiles( IterateSaveFileCallback callback, void *userDa
 	// restore the current directory
 	SetCurrentDirectory( currentDirectory );
 
+
+#endif
 }  // end iterateSaveFiles
 
 // ------------------------------------------------------------------------------------------------
@@ -1391,7 +1429,7 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which )
 				{
 
 					DEBUG_CRASH(( "Error saving block '%s' in file '%s'\n",
-												blockName.str(), xfer->getIdentifier() ));
+												blockName.str(), xfer->getIdentifier().str() ));
 					throw;
 
 				}  // end catch
@@ -1468,7 +1506,7 @@ void GameState::xferSaveData( Xfer *xfer, SnapshotType which )
 				{
 
 					DEBUG_CRASH(( "Error loading block '%s' in file '%s'\n",
-												blockInfo->blockName.str(), xfer->getIdentifier() ));
+												blockInfo->blockName.str(), xfer->getIdentifier().str() ));
 					throw;
 
 				}  // end catch

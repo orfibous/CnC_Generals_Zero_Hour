@@ -287,6 +287,34 @@ protected:
 
 
 
+typedef UnsignedShort LANWideChar; ///< Wire-format UTF-16LE code unit (matches Win32 2-byte WideChar)
+
+inline void LANCopyWideString( LANWideChar *dst, size_t maxChars, const WideChar *src )
+{
+	if (!dst)
+		return;
+	size_t i = 0;
+	if (src)
+	{
+		for (; i < maxChars && src[i] != 0; ++i)
+			dst[i] = static_cast<LANWideChar>(src[i]);
+	}
+	dst[i] = 0;
+}
+
+inline UnicodeString LANReadWideString( const LANWideChar *src, size_t maxChars )
+{
+	if (!src)
+		return UnicodeString::TheEmptyString;
+	WideChar buf[g_lanMaxChatLength + 2];
+	size_t limit = maxChars < (g_lanMaxChatLength + 1) ? maxChars : (g_lanMaxChatLength + 1);
+	size_t i = 0;
+	for (; i < limit && src[i] != 0; ++i)
+		buf[i] = static_cast<WideChar>(src[i]);
+	buf[i] = 0;
+	return UnicodeString(buf);
+}
+
 /**
  * LAN message class
  */
@@ -323,7 +351,7 @@ struct LANMessage
 		MSG_MAX
 	} LANMessageType;
 
-	WideChar name[g_lanPlayerNameLength+1]; ///< My name, for convenience
+	LANWideChar name[g_lanPlayerNameLength+1]; ///< My name, for convenience
 	char userName[g_lanLoginNameLength+1];	///< login name, for convenience
 	char hostName[g_lanHostNameLength+1];		///< machine name, for convenience
 
@@ -340,13 +368,13 @@ struct LANMessage
 		// GameJoined is sent with REQUEST_GAME_LEAVE
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 		} GameToLeave;
 
 		// GameInfo if sent with GAME_ANNOUNCE
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			Bool inProgress;
 			char options[m_lanMaxOptionsLength+1];
 			Bool isDirectConnect;
@@ -356,7 +384,7 @@ struct LANMessage
 		struct
 		{
 			UnsignedInt ip;
-			WideChar playerName[g_lanPlayerNameLength+1];
+			LANWideChar playerName[g_lanPlayerNameLength+1];
 		} PlayerInfo;
 
 		// GameToJoin is sent with REQUEST_JOIN
@@ -371,7 +399,7 @@ struct LANMessage
 		// GameJoined is sent with JOIN_ACCEPT
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			UnsignedInt gameIP;
 			UnsignedInt playerIP;
 			Int slotPosition;
@@ -380,7 +408,7 @@ struct LANMessage
 		// GameNotJoined is sent with JOIN_DENY
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			UnsignedInt gameIP;
 			UnsignedInt playerIP;
 			LANAPIInterface::ReturnType reason;
@@ -389,14 +417,14 @@ struct LANMessage
 		// Accept is sent with SET_ACCEPT
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			Bool isAccepted;
 		} Accept;
 
 		// Accept is sent with MAP_AVAILABILITY
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			UnsignedInt mapCRC;	// to make sure we're talking about the same map
 			Bool hasMap;
 		} MapStatus;
@@ -404,9 +432,9 @@ struct LANMessage
 		// Chat is sent with CHAT
 		struct
 		{
-			WideChar gameName[g_lanGameNameLength+1];
+			LANWideChar gameName[g_lanGameNameLength+1];
 			LANAPIInterface::ChatType chatType;
-			WideChar message[g_lanMaxChatLength+1];
+			LANWideChar message[g_lanMaxChatLength+1];
 		} Chat;
 
 		// GameOptions is sent with GAME_OPTIONS
