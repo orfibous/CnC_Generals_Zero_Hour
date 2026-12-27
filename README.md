@@ -22,6 +22,24 @@ If you wish to rebuild the source code and tools successfully you will need to f
 - LZH-Light (1.0) - (expected path `\Code\Libraries\Source\Compression\LZHCompress\CompLibSource` and `CompLibHeader`)
 
 
+## Compiling (Linux Native — x86_64)
+
+Both **C&C: Generals – Zero Hour (`zh_rts`)** and **C&C: Generals (`gen_rts`)** build natively on Linux with CMake, Ninja, C++17, OpenGL 3.3 Core (`libepoxy`), SDL2/SDL3, FreeType 2 + Fontconfig, OpenAL Soft, and FFmpeg — with 4K/widescreen Hor+ support and modern graphics settings.
+
+See [docs/LINUX_BUILD.md](docs/LINUX_BUILD.md) for full dependency installation, build presets, CTest verification, asset placement, and launch instructions, and [docs/LINUX_MIGRATION_PLAN.md](docs/LINUX_MIGRATION_PLAN.md) for the migration architecture.
+
+Quick start (Ubuntu/Debian):
+```bash
+sudo apt install -y build-essential cmake ninja-build pkg-config python3 \
+  zlib1g-dev libgl-dev libepoxy-dev libfreetype-dev libfontconfig1-dev \
+  libopenal-dev libavcodec-dev libavformat-dev libavutil-dev libswresample-dev \
+  libsdl2-dev
+
+cmake --preset linux-release -DCNC_BUILD_GENERALS=ON
+cmake --build --preset linux-release -j "$(nproc)"
+ctest --test-dir build/linux-release --output-on-failure
+```
+
 ## Compiling (Win32 Only)
 
 To use the compiled binaries, you must own the game. The C&C Ultimate Collection is available for purchase on [EA App](https://www.ea.com/en-gb/games/command-and-conquer/command-and-conquer-the-ultimate-collection/buy/pc) or [Steam](https://store.steampowered.com/bundle/39394/Command__Conquer_The_Ultimate_Collection/).
